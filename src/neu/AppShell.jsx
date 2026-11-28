@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation, matchPath } from 'react-router-dom'
 import { House, CalendarDays, Music, CircleUser, Users, Landmark, Heart } from 'lucide-react'
 import { useApp } from '../context/AppContext'
@@ -95,6 +95,8 @@ export default function AppShell() {
   const neueVersion = useVersionBereit()
 
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  const leiste = useRef(null)
+  useLeisteAusrichten(leiste)
 
   const badgeFuer = r => (r.label === 'n_tab_ich' ? ungelesen.length : 0)
 
@@ -136,7 +138,7 @@ export default function AppShell() {
 
       {/* Handy: Reiterleiste */}
       {!vollbild && (
-        <nav className="n-reiterleiste" aria-label={T('n_hauptmenue')}>
+        <nav ref={leiste} className="n-reiterleiste" aria-label={T('n_hauptmenue')}>
           {reiter.map((r, i) => {
             const aktiv = istAktiv(r, pathname, i === 0)
             const Icon = r.icon
@@ -174,6 +176,45 @@ export default function AppShell() {
       <style>{UI_CSS + SHELL_CSS}</style>
     </div>
   )
+}
+
+// iOS (Home-Bildschirm-App): Beim Kaltstart stimmen Bildschirmhöhe und Safe-Area
+// noch nicht, die fest unten stehende Reiterleiste sitzt zu hoch, bis WebKit bei
+// der ersten Bedienung neu rechnet. Deshalb nach dem Start und bei Größen- oder
+// Sichtbarkeitswechsel selbst neu ausrichten lassen.
+function useLeisteAusrichten(ref) {
+  useEffect(() => {
+    let rahmen = 0
+    const ausrichten = () => {
+      cancelAnimationFrame(rahmen)
+      rahmen = requestAnimationFrame(() => {
+        const el = ref.current
+        if (el) {
+          el.style.position = 'absolute'
+          void el.offsetHeight   // Layout erzwingen
+          el.style.position = ''
+        }
+        window.scrollTo(window.scrollX, window.scrollY)
+      })
+    }
+    const zeiten = [0, 150, 500, 1200].map(ms => setTimeout(ausrichten, ms))
+    const sichtbar = () => { if (document.visibilityState === 'visible') ausrichten() }
+    const vv = window.visualViewport
+    window.addEventListener('resize', ausrichten)
+    window.addEventListener('orientationchange', ausrichten)
+    window.addEventListener('pageshow', ausrichten)
+    document.addEventListener('visibilitychange', sichtbar)
+    vv?.addEventListener('resize', ausrichten)
+    return () => {
+      zeiten.forEach(clearTimeout)
+      cancelAnimationFrame(rahmen)
+      window.removeEventListener('resize', ausrichten)
+      window.removeEventListener('orientationchange', ausrichten)
+      window.removeEventListener('pageshow', ausrichten)
+      document.removeEventListener('visibilitychange', sichtbar)
+      vv?.removeEventListener('resize', ausrichten)
+    }
+  }, [ref])
 }
 
 const SHELL_CSS = `

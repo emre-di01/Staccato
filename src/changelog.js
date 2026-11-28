@@ -1,9 +1,21 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.24'
+export const CURRENT_VERSION = '2.9.25'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.25',
+    date: '2026-11-28',
+    features: [
+      {
+        icon: '📱',
+        de: 'iPhone: Die Leiste unten sitzt beim Öffnen der App gleich an der richtigen Stelle',
+        en: 'iPhone: The bottom bar now sits in the right place as soon as the app opens',
+        tr: 'iPhone: Alttaki çubuk uygulama açılır açılmaz doğru yerde duruyor',
+      },
+    ],
+  },
   {
     version: '2.9.24',
     date: '2026-11-26',
