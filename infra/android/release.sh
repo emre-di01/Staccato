@@ -24,7 +24,8 @@ else
   cp .env.prod "$QUELLE/.env.prod"
   [ -d "$QUELLE/android" ] && [ -f "$QUELLE/src/lib/nativ.js" ] || { echo "Auf $REF fehlt die Android-App (android/, src/lib/nativ.js) – erst committen/mergen"; exit 1; }
   if cmp -s package-lock.json "$QUELLE/package-lock.json"; then
-    cp -al node_modules "$QUELLE/node_modules"   # harte Links: schnell, Docker sieht echte Dateien
+    # harte Links: schnell, Docker sieht echte Dateien (node_modules liegt teils im Repo, daher erst leeren)
+    rm -rf "$QUELLE/node_modules" && cp -al node_modules "$QUELLE/node_modules"
   else
     (cd "$QUELLE" && npm ci --legacy-peer-deps --no-audit --no-fund)
   fi
