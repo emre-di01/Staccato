@@ -179,11 +179,17 @@ function EntscheidenModal({ vorschlag, annehmen, onClose, onErfolg }) {
 
   async function entscheiden() {
     setLaden(true)
-    const { error } = await supabase.rpc('lied_vorschlag_entscheiden', {
+    const { data: stueckId, error } = await supabase.rpc('lied_vorschlag_entscheiden', {
       p_vorschlag_id: vorschlag.id, p_annehmen: annehmen, p_antwort: antwort,
     })
     setLaden(false)
     if (error) { toast(error.message, 'error'); return }
+    // Angenommener Liedvorschlag landet im Kurs: Teilnehmer wie bei jedem neuen Lied benachrichtigen
+    if (annehmen && !istText && stueckId && vorschlag.unterricht_id) {
+      const body = { type: 'new_piece', unterricht_id: vorschlag.unterricht_id, stueck_id: stueckId }
+      supabase.functions.invoke('send-email', { body }).catch(() => {})
+      supabase.functions.invoke('send-push', { body }).catch(() => {})
+    }
     toast(T(!annehmen ? 'vorschlag_rejected' : istText ? 'vorschlag_text_accepted' : 'vorschlag_accepted'), 'success')
     onErfolg()
   }

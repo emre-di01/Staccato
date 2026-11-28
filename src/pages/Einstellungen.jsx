@@ -205,6 +205,8 @@ export default function Einstellungen() {
               { key: 'event_invite', icon: '🎤', label: T('notif_event_invite') ?? 'Event-Einladungen',    desc: T('notif_event_invite_desc') ?? 'Bei neuen Events und Einladungen' },
               { key: 'broadcast',    icon: '📢', label: T('msg_broadcast') ?? 'Schulweite Mitteilungen',   desc: T('push_broadcast_desc') ?? 'Ankündigungen für alle Mitglieder' },
               { key: 'kurs',         icon: '🎵', label: T('msg_kurs') ?? 'Kursnachrichten',                desc: T('push_kurs_desc') ?? 'Nachrichten in deinen Kursen' },
+              { key: 'erinnerung',   icon: '⏰', label: T('notif_lesson_reminder'),                        desc: T('notif_lesson_reminder_desc') },
+              ...(['admin', 'superadmin'].includes(rolle) ? [{ key: 'tickets', icon: '🎟️', label: T('n_push_tickets'), desc: '' }] : []),
             ].map(opt => (
               <label key={opt.key} onClick={() => pushPrefToggle(opt.key)}
                 style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer', padding: '14px 16px', borderRadius: 'var(--radius)', border: `1.5px solid ${pushPrefs[opt.key] ? 'var(--primary)' : 'var(--border)'}`, background: pushPrefs[opt.key] ? 'color-mix(in srgb, var(--primary) 6%, transparent)' : 'var(--bg)', transition: 'all 0.15s' }}>

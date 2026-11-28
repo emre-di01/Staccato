@@ -10,7 +10,7 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? ''
 const EMAIL_STANDARD = { event_invite: true, new_piece: true, new_message: true, lesson_reminder: false }
 
 export default function NeuEinstellungen() {
-  const { profil, ladeProfil, T, lang, setLang, toast, confirm } = useApp()
+  const { profil, ladeProfil, T, rolle, lang, setLang, toast, confirm } = useApp()
   const basis = useBasis()
   const push = usePushAbo(profil)
   const [email, setEmail] = useState({ ...EMAIL_STANDARD, ...(profil?.email_benachrichtigungen ?? {}) })
@@ -65,6 +65,8 @@ export default function NeuEinstellungen() {
     ['event_invite', 'notif_event_invite'],
     ['broadcast', 'n_push_broadcast'],
     ['kurs', 'n_push_kurs'],
+    ['erinnerung', 'notif_lesson_reminder'],
+    ...(['admin', 'superadmin'].includes(rolle) ? [['tickets', 'n_push_tickets']] : []),
   ]
 
   return (

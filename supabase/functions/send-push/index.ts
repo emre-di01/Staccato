@@ -95,21 +95,22 @@ async function sendPushToRecipients(
   recipients: { id: string; url: string }[],
   title: string,
   body: string,
-) {
-  if (!recipients.length) return
+): Promise<number> {
+  if (!recipients.length) return 0
   const urlMap = Object.fromEntries(recipients.map(r => [r.id, r.url]))
 
   const { data: subs } = await supabase
     .from('push_subscriptions')
     .select('endpoint, p256dh, auth_key, fcm_token, platform, user_id')
     .in('user_id', recipients.map(r => r.id))
-  if (!subs?.length) { console.log('No push subscriptions found for users'); return }
+  if (!subs?.length) { console.log('No push subscriptions found for users'); return 0 }
 
+  let gesendet = 0
   await Promise.allSettled(subs.map(async sub => {
     const url = urlMap[sub.user_id] ?? APP_URL
 
     if (sub.platform === 'android' || sub.platform === 'ios') {
-      if (sub.fcm_token) await sendFcm(sub.fcm_token, title, body, url)
+      if (sub.fcm_token && await sendFcm(sub.fcm_token, title, body, url)) gesendet++
       return
     }
 
@@ -120,15 +121,17 @@ async function sendPushToRecipients(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth_key } },
         payload,
       )
+      gesendet++
       console.log('Web push sent to', sub.user_id)
     } catch (err: unknown) {
       const status = (err as { statusCode?: number }).statusCode
-      console.error('Web push failed for', sub.user_id, status)
+      console.error('Web push failed for', sub.user_id, status ?? String(err))
       if (status === 404 || status === 410) {
         await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
       }
     }
   }))
+  return gesendet
 }
 
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type' }
@@ -136,6 +139,17 @@ const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: CORS_HEADERS })
+  }
+
+  // ── Interner Aufruf (Datenbank-Trigger ticket_bestellung_melden) ──
+  const intern = req.headers.get('x-internal-secret')
+  if (intern !== null) {
+    if (!Deno.env.get('INTERNAL_SECRET') || intern !== Deno.env.get('INTERNAL_SECRET')) {
+      return new Response('Forbidden', { status: 403, headers: CORS_HEADERS })
+    }
+    const p = await req.json().catch(() => ({})) as { type?: string; bestellung_id?: string; ereignis?: string }
+    if (p.type === 'ticket_admin' && p.bestellung_id && p.ereignis) return await ticketAnAdmins(p.bestellung_id, p.ereignis)
+    return new Response('missing payload', { status: 400, headers: CORS_HEADERS })
   }
 
   const authHeader = req.headers.get('Authorization')
@@ -197,8 +211,8 @@ Deno.serve(async (req) => {
         url: APP_URL + rolePfad(p.rolle) + '/nachrichten?id=' + payload.nachricht_id,
       }))
 
-    await sendPushToRecipients(recipients, msg.betreff, `von ${sender?.voller_name ?? 'Staccato'}`)
-    return new Response('ok', { headers: { 'Content-Type': 'text/plain' } })
+    const n = await sendPushToRecipients(recipients, msg.betreff, `von ${sender?.voller_name ?? 'Staccato'}`)
+    return new Response(`ok – ${n}`, { headers: { 'Content-Type': 'text/plain' } })
   }
 
   // ── Neues Stück im Kurs ────────────────────────────────────
@@ -223,9 +237,79 @@ Deno.serve(async (req) => {
         url: APP_URL + '/schueler/kurse',
       }))
 
-    await sendPushToRecipients(recipients, `Neues Stück: ${stueck.titel}`, `Im Kurs „${kurs.name}"`)
-    return new Response('ok', { headers: { 'Content-Type': 'text/plain' } })
+    const n = await sendPushToRecipients(recipients, `Neues Stück: ${stueck.titel}`, `Im Kurs „${kurs.name}"`)
+    return new Response(`ok – ${n}`, { headers: { 'Content-Type': 'text/plain' } })
+  }
+
+  // ── Einladung zu einer Veranstaltung ───────────────────────
+  // Auslösen dürfen Admins der Schule und wer die Veranstaltung angelegt hat; benachrichtigt
+  // werden nur Personen, die tatsächlich als Teilnehmer eingetragen sind.
+  if (payload.type === 'event_invite') {
+    const { event_id, profil_ids } = payload as { event_id: string; profil_ids: string[] }
+    if (!event_id || !Array.isArray(profil_ids) || !profil_ids.length) return new Response('missing payload', { status: 400, headers: CORS_HEADERS })
+
+    const { data: ev } = await supabase.from('events')
+      .select('titel, beginn, schule_id, erstellt_von, schulen(zeitzone)').eq('id', event_id).is('geloescht_am', null).maybeSingle()
+    if (!ev) return new Response('not found', { status: 404, headers: CORS_HEADERS })
+
+    if (ev.erstellt_von !== user.id) {
+      const { data: m } = await supabase.from('schul_mitgliedschaften').select('rolle')
+        .eq('user_id', user.id).eq('schule_id', ev.schule_id).in('rolle', ['admin', 'superadmin']).maybeSingle()
+      const { data: p } = await supabase.from('profiles').select('rolle').eq('id', user.id).single()
+      if (!m && p?.rolle !== 'superadmin') return new Response('Forbidden', { status: 403, headers: CORS_HEADERS })
+    }
+
+    const { data: tn } = await supabase.from('event_teilnehmer').select('profil_id').eq('event_id', event_id).in('profil_id', profil_ids.slice(0, 500))
+    const ids = (tn ?? []).map((t: { profil_id: string }) => t.profil_id).filter((id: string) => id !== user.id)
+    if (!ids.length) return new Response('ok – 0', { headers: { 'Content-Type': 'text/plain' } })
+
+    const { data: prefs } = await supabase.from('profiles').select('id, rolle, email_benachrichtigungen').in('id', ids)
+    const recipients = (prefs ?? [])
+      .filter((p: { email_benachrichtigungen: Record<string, unknown> | null }) => {
+        const push = p.email_benachrichtigungen?.push as Record<string, boolean> | undefined
+        return push?.event_invite !== false
+      })
+      .map((p: { id: string; rolle: string }) => ({ id: p.id, url: APP_URL + rolePfad(p.rolle) + '/events' }))
+
+    const zone = (ev.schulen as { zeitzone?: string } | null)?.zeitzone || 'Europe/Berlin'
+    const wann = new Date(ev.beginn as string).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: zone })
+    const n = await sendPushToRecipients(recipients, `Einladung: ${ev.titel}`, `${wann} Uhr – bitte zu- oder absagen`)
+    return new Response(`ok – ${n}`, { headers: { 'Content-Type': 'text/plain' } })
   }
 
   return new Response('missing payload', { status: 400 })
 })
+
+// Neue Ticketbestellung an die Admins der Schule (Schalter „tickets“, Standard an)
+async function ticketAnAdmins(bestellungId: string, ereignis: string): Promise<Response> {
+  const text = (t: string) => new Response(t, { headers: { 'Content-Type': 'text/plain' } })
+  const { data: b } = await supabase.from('ticket_bestellungen')
+    .select('id, schule_id, kaeufer_id, kaeufer_name, demo, events(titel)').eq('id', bestellungId).maybeSingle()
+  if (!b) return new Response('not found', { status: 404, headers: CORS_HEADERS })
+
+  const [{ data: tickets }, { data: kaeufer }, { data: admins }] = await Promise.all([
+    supabase.from('tickets').select('preis').eq('bestellung_id', b.id),
+    b.kaeufer_id ? supabase.from('profiles').select('voller_name').eq('id', b.kaeufer_id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from('schul_mitgliedschaften').select('user_id').eq('schule_id', b.schule_id).eq('aktiv', true).in('rolle', ['admin', 'superadmin']),
+  ])
+  const ids = [...new Set((admins ?? []).map((a: { user_id: string }) => a.user_id))].filter(id => id !== b.kaeufer_id)
+  if (!ids.length) return text('ok – 0')
+
+  const { data: prefs } = await supabase.from('profiles').select('id, email_benachrichtigungen').in('id', ids)
+  const recipients = (prefs ?? [])
+    .filter((p: { email_benachrichtigungen: Record<string, unknown> | null }) => {
+      const push = p.email_benachrichtigungen?.push as Record<string, boolean> | undefined
+      return push?.tickets !== false
+    })
+    .map((p: { id: string }) => ({ id: p.id, url: APP_URL + '/admin/events' }))
+
+  const anzahl = tickets?.length ?? 0
+  const summe = (tickets ?? []).reduce((s: number, t: { preis: number }) => s + Math.round(Number(t.preis) * 100), 0) / 100
+  const name = (b.kaeufer_name as string | null) || (kaeufer as { voller_name?: string } | null)?.voller_name || 'Jemand'
+  const titel = (b.events as { titel?: string } | null)?.titel ?? 'Veranstaltung'
+  const ueberschrift = ereignis === 'reserviert' ? '🎟️ Neue Reservierung' : ereignis === 'online' ? '🎟️ Online verkauft' : '🎟️ Neue Tickets'
+  const betrag = summe > 0 ? ` – ${summe.toFixed(2).replace('.', ',')} €` : ''
+  const zusatz = (ereignis === 'reserviert' ? ', noch nicht bezahlt' : '') + (b.demo ? ' (Demo)' : '')
+  const n = await sendPushToRecipients(recipients, ueberschrift, `${name}: ${anzahl} ${anzahl === 1 ? 'Ticket' : 'Tickets'} für „${titel}“${betrag}${zusatz}`)
+  return text(`ok – ${n}`)
+}

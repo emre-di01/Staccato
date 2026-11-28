@@ -14,12 +14,24 @@ const SMTP_PASS = Deno.env.get('SMTP_PASS') ?? ''
 const SMTP_FROM = `Staccato <${Deno.env.get('SMTP_FROM') ?? 'staccato@401dev.de'}>`
 const APP_URL   = (Deno.env.get('APP_URL') ?? 'http://localhost:5173').replace(/\/$/, '')
 
+// Eine Verbindung, Mails nacheinander: viele gleichzeitige Verbindungen lehnt der Mailserver
+// teilweise ab, dann fehlten einzelne Mails (z. B. bei neuem Lied an alle Kursschüler)
 const transport = nodemailer.createTransport({
   host: SMTP_HOST,
   port: SMTP_PORT,
   secure: SMTP_PORT === 465,
   auth: { user: SMTP_USER, pass: SMTP_PASS },
+  pool: true,
+  maxConnections: 1,
 })
+
+// An alle Empfänger schicken; Fehlschläge ins Log statt stillschweigend verwerfen
+async function anAlle<T>(art: string, liste: T[], senden: (e: T) => Promise<unknown>) {
+  const erg = await Promise.allSettled(liste.map(senden))
+  const fehler = erg.filter(r => r.status === 'rejected') as PromiseRejectedResult[]
+  if (fehler.length) console.error(`[send-email] ${art}: ${fehler.length} von ${liste.length} fehlgeschlagen –`, String(fehler[0].reason))
+  else console.log(`[send-email] ${art}: ${liste.length} verarbeitet`)
+}
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -117,6 +129,10 @@ async function sendWelcome(body: Record<string, unknown>, _supabase: ReturnType<
 async function sendEventInvite(body: Record<string, unknown>, supabase: ReturnType<typeof createClient>) {
   const { event_id, profil_id } = body as { event_id: string; profil_id: string }
 
+  // Nur an tatsächlich Eingeladene (sonst ließe sich jedem eine Einladung schicken)
+  const { data: tn } = await supabase.from('event_teilnehmer').select('profil_id').eq('event_id', event_id).eq('profil_id', profil_id).maybeSingle()
+  if (!tn) return
+
   const [{ data: event }, { data: profil }, { data: { user } }] = await Promise.all([
     supabase.from('events').select('titel, typ, beginn, ende, ort, beschreibung').eq('id', event_id).single(),
     supabase.from('profiles').select('voller_name, rolle, email_benachrichtigungen').eq('id', profil_id).single(),
@@ -174,8 +190,8 @@ async function sendNewPiece(body: Record<string, unknown>, supabase: ReturnType<
 
   if (!stueck || !kurs || !schuelerListe?.length) return
 
-  await Promise.allSettled(
-    schuelerListe.map(async ({ schueler_id }) => {
+  await anAlle('new_piece', schuelerListe,
+    async ({ schueler_id }: { schueler_id: string }) => {
       const [{ data: profil }, { data: { user } }] = await Promise.all([
         supabase.from('profiles').select('voller_name, email_benachrichtigungen').eq('id', schueler_id).single(),
         supabase.auth.admin.getUserById(schueler_id),
@@ -207,7 +223,6 @@ async function sendNewPiece(body: Record<string, unknown>, supabase: ReturnType<
         `),
       })
     })
-  )
 }
 
 // ─── Stunde abgesagt ──────────────────────────────────────────
@@ -231,7 +246,7 @@ async function sendStundeAbgesagt(body: Record<string, unknown>, supabase: Retur
   const ids     = (kurs.unterricht_schueler ?? []).filter(us => us.status === 'aktiv').map(us => us.schueler_id)
   if (!ids.length) return
 
-  await Promise.allSettled(ids.map(async (sid) => {
+  await anAlle('stunde_abgesagt', ids, async (sid: string) => {
     const [{ data: profil }, { data: { user } }] = await Promise.all([
       supabase.from('profiles').select('voller_name, email_benachrichtigungen').eq('id', sid).single(),
       supabase.auth.admin.getUserById(sid),
@@ -258,7 +273,7 @@ async function sendStundeAbgesagt(body: Record<string, unknown>, supabase: Retur
         <a href="${APP_URL}/schueler/stundenplan" style="display:inline-block;margin-top:24px;background:#6366f1;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px">Zum Stundenplan →</a>
       `),
     })
-  }))
+  })
 }
 
 // ─── Neue Nachricht ───────────────────────────────────────────
@@ -294,7 +309,7 @@ async function sendNeueNachricht(body: Record<string, unknown>, supabase: Return
 
   if (!empfaengerIds.length) return
 
-  await Promise.allSettled(empfaengerIds.map(async (eid) => {
+  await anAlle('neue_nachricht', empfaengerIds, async (eid: string) => {
     const [{ data: profil }, { data: { user } }] = await Promise.all([
       supabase.from('profiles').select('voller_name, rolle, email_benachrichtigungen').eq('id', eid).single(),
       supabase.auth.admin.getUserById(eid),
@@ -323,7 +338,7 @@ async function sendNeueNachricht(body: Record<string, unknown>, supabase: Return
         <a href="${msgUrl}" style="display:inline-block;margin-top:24px;background:#6366f1;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px">Nachricht öffnen →</a>
       `),
     })
-  }))
+  })
 }
 
 // ─── Hausaufgaben ─────────────────────────────────────────────
@@ -346,7 +361,7 @@ async function sendHausaufgaben(body: Record<string, unknown>, supabase: ReturnT
   const ids    = (kurs.unterricht_schueler ?? []).filter(us => us.status === 'aktiv').map(us => us.schueler_id)
   if (!ids.length) return
 
-  await Promise.allSettled(ids.map(async (sid) => {
+  await anAlle('hausaufgaben', ids, async (sid: string) => {
     const [{ data: profil }, { data: { user } }] = await Promise.all([
       supabase.from('profiles').select('voller_name, email_benachrichtigungen').eq('id', sid).single(),
       supabase.auth.admin.getUserById(sid),
@@ -369,7 +384,7 @@ async function sendHausaufgaben(body: Record<string, unknown>, supabase: ReturnT
         <a href="${APP_URL}/schueler/kurse" style="display:inline-block;margin-top:24px;background:#6366f1;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px">Zum Kurs →</a>
       `),
     })
-  }))
+  })
 }
 
 // ─── Neues Dokument ───────────────────────────────────────────
@@ -429,7 +444,7 @@ async function sendRsvpErinnerung(body: Record<string, unknown>, supabase: Retur
   const datum   = beginn.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const uhrzeit = beginn.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
 
-  await Promise.allSettled(offene.map(async ({ profil_id }) => {
+  await anAlle('rsvp_erinnerung', offene, async ({ profil_id }: { profil_id: string }) => {
     const [{ data: profil }, { data: { user } }] = await Promise.all([
       supabase.from('profiles').select('voller_name, rolle').eq('id', profil_id).single(),
       supabase.auth.admin.getUserById(profil_id),
@@ -457,7 +472,7 @@ async function sendRsvpErinnerung(body: Record<string, unknown>, supabase: Retur
         <a href="${APP_URL}${rolePfad(profil?.rolle ?? '')}/events" style="display:inline-block;margin-top:24px;background:#6366f1;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px">Jetzt antworten →</a>
       `),
     })
-  }))
+  })
 }
 
 // ─── Schuleinladung ───────────────────────────────────────────

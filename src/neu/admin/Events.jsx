@@ -73,6 +73,7 @@ function EinladenBlatt({ ev, vorhanden, onClose, onFertig }) {
     setSendet(null)
     if (error) { toast(error.message, 'error'); return }
     supabase.functions.invoke('send-email', { body: { type: 'event_invite', event_id: ev.id, profil_id: p.id } }).catch(() => {})
+    supabase.functions.invoke('send-push', { body: { type: 'event_invite', event_id: ev.id, profil_ids: [p.id] } }).catch(() => {})
     toast(T('nv_eingeladen').replace('{name}', p.voller_name), 'success')
     onFertig()
   }

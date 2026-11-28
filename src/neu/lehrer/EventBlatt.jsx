@@ -77,7 +77,14 @@ export default function EventBlatt({ ev, onClose, onFertig }) {
     if (!error && !ev && payload.typ === 'vorstandssitzung') {
       // Vorstand der Schule automatisch einladen
       const { data: vorstand } = await supabase.from('profiles').select('id').eq('schule_id', schule.id).in('rolle', ['vorstand', 'admin', 'superadmin'])
-      if (vorstand?.length) await supabase.from('event_teilnehmer').insert(vorstand.map(m => ({ event_id: gespeichert.id, profil_id: m.id })))
+      if (vorstand?.length) {
+        const { error: tnFehler } = await supabase.from('event_teilnehmer').insert(vorstand.map(m => ({ event_id: gespeichert.id, profil_id: m.id })))
+        const andere = vorstand.map(m => m.id).filter(id => id !== profil.id)
+        if (!tnFehler && andere.length) {
+          andere.forEach(id => supabase.functions.invoke('send-email', { body: { type: 'event_invite', event_id: gespeichert.id, profil_id: id } }).catch(() => {}))
+          supabase.functions.invoke('send-push', { body: { type: 'event_invite', event_id: gespeichert.id, profil_ids: andere } }).catch(() => {})
+        }
+      }
     }
     if (error) { setSendet(false); toast(error.message, 'error'); return }
     try {

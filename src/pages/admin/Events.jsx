@@ -209,6 +209,9 @@ export default function AdminEvents() {
       supabase.functions.invoke('send-email', {
         body: { type: 'event_invite', event_id: modal.event.id, profil_id: addProfil },
       }).catch(console.error)
+      supabase.functions.invoke('send-push', {
+        body: { type: 'event_invite', event_id: modal.event.id, profil_ids: [addProfil] },
+      }).catch(console.error)
     }
     setSenden(false)
   }

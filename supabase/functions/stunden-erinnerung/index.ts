@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
   }
 
   let gesendet = 0
+  let gemailt = 0
 
   for (const stunde of stunden) {
     const unterrichtId = stunde.unterricht_id
@@ -67,11 +68,28 @@ Deno.serve(async (req) => {
     ]
     if (!alleIds.length) continue
 
-    // Push-Einstellungen + Subscriptions laden
+    // Einstellungen laden: Push (Standard an) und E-Mail (Standard aus)
     const { data: prefs } = await supabase
       .from('profiles')
-      .select('id, rolle, email_benachrichtigungen')
+      .select('id, rolle, voller_name, email_benachrichtigungen')
       .in('id', alleIds)
+
+    const rolleMap = Object.fromEntries((prefs ?? []).map((p: { id: string; rolle: string }) => [p.id, p.rolle]))
+    const pfadFuer = (id: string) => (rolleMap[id] === 'lehrer' ? '/lehrer/anwesenheit' : '/schueler/stundenplan')
+
+    // E-Mail an alle, die die Terminerinnerung per Mail eingeschaltet haben
+    const perMail = (prefs ?? []).filter((p: { email_benachrichtigungen: Record<string, unknown> | null }) =>
+      p.email_benachrichtigungen?.lesson_reminder === true)
+    for (const p of perMail as { id: string; voller_name: string | null }[]) {
+      try {
+        const { data: { user } } = await supabase.auth.admin.getUserById(p.id)
+        if (!user?.email) continue
+        await erinnerungsMail(user.email, p.voller_name ?? '', kursName, uhrzeit, APP_URL + pfadFuer(p.id))
+        gemailt++
+      } catch (e) {
+        console.error('Erinnerungsmail fehlgeschlagen:', String(e))
+      }
+    }
 
     const empfaenger = (prefs ?? []).filter((p: { email_benachrichtigungen: Record<string, unknown> | null }) => {
       const push = p.email_benachrichtigungen?.push as Record<string, boolean> | undefined
@@ -85,15 +103,11 @@ Deno.serve(async (req) => {
       .in('user_id', empfaenger.map((p: { id: string }) => p.id))
     if (!subs?.length) continue
 
-    const rolleMap = Object.fromEntries((prefs ?? []).map((p: { id: string; rolle: string }) => [p.id, p.rolle]))
-
     await Promise.allSettled(subs.map(async (sub: { endpoint: string; p256dh: string; auth_key: string; user_id: string }) => {
-      const rolle = rolleMap[sub.user_id] ?? 'schueler'
-      const pfad = rolle === 'lehrer' ? '/lehrer/anwesenheit' : '/schueler/stundenplan'
       const payload = JSON.stringify({
         title: `⏰ Morgen: ${kursName}`,
         body: `Um ${uhrzeit} Uhr`,
-        url: APP_URL + pfad,
+        url: APP_URL + pfadFuer(sub.user_id),
       })
       try {
         await webpush.sendNotification(
@@ -110,6 +124,43 @@ Deno.serve(async (req) => {
     }))
   }
 
-  console.log(`Erinnerungen gesendet: ${gesendet}`)
-  return new Response(`ok – ${gesendet} Erinnerungen gesendet`, { status: 200 })
+  console.log(`Erinnerungen gesendet: ${gesendet} Push, ${gemailt} Mails`)
+  return new Response(`ok – ${gesendet} Erinnerungen gesendet, ${gemailt} Mails`, { status: 200 })
 })
+
+// ─── E-Mail ───────────────────────────────────────────────────
+// nodemailer erst bei Bedarf laden (die meisten Tage gibt es keine Mail-Empfänger)
+let transport: { sendMail: (m: Record<string, unknown>) => Promise<unknown> } | null = null
+async function erinnerungsMail(an: string, name: string, kurs: string, uhrzeit: string, link: string) {
+  if (!transport) {
+    const nodemailer = (await import('npm:nodemailer@6')).default
+    const port = parseInt(Deno.env.get('SMTP_PORT') ?? '465')
+    transport = nodemailer.createTransport({
+      host: Deno.env.get('SMTP_HOST') ?? 'smtp.1blu.de', port, secure: port === 465,
+      auth: { user: Deno.env.get('SMTP_USER') ?? '', pass: Deno.env.get('SMTP_PASS') ?? '' },
+      pool: true, maxConnections: 1,
+    })
+  }
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  await transport.sendMail({
+    from: `Staccato <${Deno.env.get('SMTP_FROM') ?? 'staccato@401dev.de'}>`,
+    to: an,
+    subject: `Erinnerung: morgen ${kurs} um ${uhrzeit} Uhr`,
+    html: `<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Staccato</title></head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:40px 20px"><tr><td align="center">
+<table width="100%" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden">
+<tr><td style="background:#6366f1;padding:28px 32px"><p style="margin:0;color:#fff;font-size:22px;font-weight:800">🎵 Staccato</p></td></tr>
+<tr><td style="padding:32px">
+<h2 style="margin:0 0 8px;color:#1e293b">Hallo ${esc(name)},</h2>
+<p style="margin:0 0 20px;color:#475569">morgen hast du Unterricht:</p>
+<table style="background:#f8fafc;border-radius:10px;padding:20px;width:100%;border-collapse:collapse">
+<tr><td style="padding:6px 0;color:#64748b;font-size:14px;width:120px">Kurs</td><td style="padding:6px 0;font-weight:700;color:#1e293b">${esc(kurs)}</td></tr>
+<tr><td style="padding:6px 0;color:#64748b;font-size:14px">Uhrzeit</td><td style="padding:6px 0;color:#1e293b">${uhrzeit} Uhr</td></tr>
+</table>
+<a href="${link}" style="display:inline-block;margin-top:24px;background:#6366f1;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px">Zum Stundenplan →</a>
+<hr style="margin:32px 0;border:none;border-top:1px solid #e2e8f0">
+<p style="margin:0;color:#94a3b8;font-size:12px">Diese Erinnerung kannst du in der App unter Einstellungen → E-Mail abschalten.</p>
+</td></tr></table></td></tr></table></body></html>`,
+  })
+}

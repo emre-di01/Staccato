@@ -4,7 +4,7 @@ import { isNative, registerNativePush, unregisterNativePush, isNativePushRegiste
 import { aboAnlegen, pushErneuern } from '../lib/pushErneuern'
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? ''
-const DEFAULT_PUSH_PREFS = { new_message: true, event_invite: true, broadcast: true, kurs: true }
+const DEFAULT_PUSH_PREFS = { new_message: true, event_invite: true, broadcast: true, kurs: true, erinnerung: true, tickets: true }
 
 // Push-Abo dieses Geräts (Web Push oder nativ) und die Push-Einstellungen im Profil
 export function usePushAbo(profil) {

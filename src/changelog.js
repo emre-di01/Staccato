@@ -1,9 +1,33 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.25'
+export const CURRENT_VERSION = '2.9.26'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.26',
+    date: '2026-11-28',
+    features: [
+      {
+        icon: '🔔',
+        de: 'Push-Benachrichtigung, wenn du zu einer Veranstaltung eingeladen wirst',
+        en: 'Push notification when you are invited to an event',
+        tr: 'Bir etkinliğe davet edildiğinde anlık bildirim',
+      },
+      {
+        icon: '✉️',
+        de: 'E-Mails und Benachrichtigungen kommen zuverlässiger an – auch bei angenommenen Liedvorschlägen und Vorstandssitzungen',
+        en: 'Emails and notifications arrive more reliably – also for accepted song suggestions and board meetings',
+        tr: 'E-postalar ve bildirimler daha güvenilir ulaşıyor – kabul edilen şarkı önerileri ve yönetim toplantıları için de',
+      },
+      {
+        icon: '⏰',
+        de: 'Terminerinnerung am Vorabend jetzt auch per E-Mail, und die Push-Erinnerung lässt sich abschalten',
+        en: 'Lesson reminder the evening before now also by email, and the push reminder can be turned off',
+        tr: 'Bir önceki akşam ders hatırlatması artık e-postayla da geliyor, anlık hatırlatma kapatılabiliyor',
+      },
+    ],
+  },
   {
     version: '2.9.25',
     date: '2026-11-28',
