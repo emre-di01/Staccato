@@ -13,7 +13,8 @@ import { Avatar } from './ListeDetail'
 import { emailGueltig } from '../shop/daten'
 
 const GRUENDE = ['nicht_stornierbar', 'erstattung', 'auswahl', 'kein_konto', 'kein_mailversand', 'nicht_moeglich', 'mail', 'angaben', 'verboten']
-const FILTER = ['offen', 'bezahlt', 'erledigt']
+// Verfallene Reservierungen stehen bei „Storniert“ (in der Zeile als „Verfallen“ gekennzeichnet)
+const FILTER = ['reserviert', 'bezahlt', 'storniert']
 const STATUS_FARBE = { gueltig: 'var(--success)', eingeloest: 'var(--success)', reserviert: 'var(--primary)', storniert: 'var(--danger)', verfallen: 'var(--text-2)' }
 
 export function useBestellungen(eventId) {
@@ -36,7 +37,7 @@ export default function TicketBestellungen({ ev, kapazitaet, onClose }) {
   const { T } = useApp()
   const texte = useTexte()
   const { data: bestellungen, isLoading, isError } = useBestellungen(ev.id)
-  const [filter, setFilter] = useState('offen')
+  const [filter, setFilter] = useState('reserviert')
   const [suche, setSuche] = useState('')
   const [offenId, setOffenId] = useState(null)
 

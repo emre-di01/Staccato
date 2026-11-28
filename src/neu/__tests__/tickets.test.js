@@ -94,8 +94,8 @@ describe('bestellungenAuswerten', () => {
 
   it('ordnet Zustand und Filtergruppe zu', () => {
     expect(liste.map(x => [x.id, x.zustand, x.gruppe])).toEqual([
-      ['offen', 'reserviert', 'offen'], ['abgelaufen', 'verfallen', 'erledigt'], ['teil', 'bezahlt', 'bezahlt'],
-      ['vorher', 'bezahlt', 'bezahlt'], ['gratis', 'storniert', 'erledigt']])
+      ['offen', 'reserviert', 'reserviert'], ['abgelaufen', 'verfallen', 'storniert'], ['teil', 'bezahlt', 'bezahlt'],
+      ['vorher', 'bezahlt', 'bezahlt'], ['gratis', 'storniert', 'storniert']])
   })
   it('rechnet nur laufende Tickets', () => {
     expect([b('offen').anzahl, b('offen').betrag]).toEqual([1, 8])

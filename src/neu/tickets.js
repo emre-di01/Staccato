@@ -187,7 +187,7 @@ export function bestellungenAuswerten(bestellungen, jetzt = Date.now()) {
       }
     }
     return {
-      ...b, zustand, online: online || b.herkunft === 'shop', offeneErstattungen, gruppe: zustand === 'reserviert' ? 'offen' : zustand === 'bezahlt' ? 'bezahlt' : 'erledigt',
+      ...b, zustand, online: online || b.herkunft === 'shop', offeneErstattungen, gruppe: zustand === 'reserviert' || zustand === 'bezahlt' ? zustand : 'storniert',
       anzahl: aktiv.length, betrag: summeCent(aktiv, 'preis') / 100, zahlung, erstattungen,
       // Teilstorno vor dem Bezahlen zählt nicht: erstattbar ist höchstens, was bezahlt und storniert wurde
       erstattbar: zahlung && !b.auto_erstatten ? Math.max(Math.min(storniertCent, cent(zahlung.betrag) - summeCent(b.tickets.filter(t => ['gueltig', 'eingeloest', 'demo'].includes(t.status)), 'preis')) - erstattetCent - summeCent(offeneErstattungen, 'betrag'), 0) / 100 : 0,
