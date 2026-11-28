@@ -24,7 +24,8 @@ export default function CookieBanner() {
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 9999,
       background: 'var(--surface)', borderTop: '1px solid var(--border)',
       boxShadow: '0 -4px 24px rgba(0,0,0,0.12)',
-      padding: '16px 24px',
+      // Unten Platz für Android-Navigationsleiste / iPhone-Home-Balken (App: Capacitor setzt --safe-area-inset-bottom)
+      padding: '16px 24px calc(16px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)))',
       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
       gap: 16, flexWrap: 'wrap',
     }}>
