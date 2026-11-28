@@ -82,8 +82,8 @@ t('Erinnerung: 3 Push (P6 abgeschaltet), 1 Mail',(c,r)==(200,'ok – 3 Erinnerun
 t('Erinnerungsmail angekommen',warte_mails(1)==1 and 'Chor' in mails()['messages'][0]['Subject'],mails())
 t('Erinnerung ohne Kennwort',req(F+'stunden-erinnerung',{})[0]==403)
 
-# ── Ticketbestellungen → Push an die Admins (Trigger → pg_net → send-push, über die echte Datenbankfunktion) ──
-sql(open(S+'/../../migrations/20261128000000_ticket_admin_push.sql').read())
+# ── Ticketbestellungen → Push an die Admins (Trigger → pg_net → stunden-erinnerung, über die echte Datenbankfunktion) ──
+for m in ('20261128000000_ticket_admin_push','20261128000001_ticket_admin_push_weg'): sql(open(S+f'/../../migrations/{m}.sql').read())
 sql("select vault.create_secret('http://t-edge:9000','functions_basis'); select vault.create_secret('intern','internal_secret');")
 p,a=schluessel(); sql(f"insert into push_subscriptions(user_id,endpoint,p256dh,auth_key) values('{P(20)}','https://t-push:8080/p/20','{p}','{a}')")
 def warte_push(v,soll,max_s=20):
@@ -91,7 +91,7 @@ def warte_push(v,soll,max_s=20):
         if push_n()-v>=soll: break
         time.sleep(0.25)
     time.sleep(1.5); return push_n()-v
-t('intern: falsches Kennwort',req(F+'send-push',{'type':'ticket_admin','bestellung_id':EV,'ereignis':'reserviert'},{'x-internal-secret':'falsch'})[0]==403)
+t('intern: falsches Kennwort',req(F+'stunden-erinnerung',{'aufgabe':'ticket_admin','bestellung_id':EV,'ereignis':'reserviert'},{'x-internal-secret':'falsch'})[0]==403)
 v=push_n(); c,r=req('http://127.0.0.1:18000/rest/v1/rpc/tickets_reservieren',{'p_event_id':EV,'p_anzahl':2,'p_betrag':16},{'Authorization':'Bearer '+env['U01']})
 t('Mitglied reserviert',c==200 and r.get('ok') is True,(c,r))
 t('Admin bekommt Push zur Reservierung',warte_push(v,1)==1,push_n()-v)

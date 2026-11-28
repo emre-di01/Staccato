@@ -141,17 +141,6 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: CORS_HEADERS })
   }
 
-  // ── Interner Aufruf (Datenbank-Trigger ticket_bestellung_melden) ──
-  const intern = req.headers.get('x-internal-secret')
-  if (intern !== null) {
-    if (!Deno.env.get('INTERNAL_SECRET') || intern !== Deno.env.get('INTERNAL_SECRET')) {
-      return new Response('Forbidden', { status: 403, headers: CORS_HEADERS })
-    }
-    const p = await req.json().catch(() => ({})) as { type?: string; bestellung_id?: string; ereignis?: string }
-    if (p.type === 'ticket_admin' && p.bestellung_id && p.ereignis) return await ticketAnAdmins(p.bestellung_id, p.ereignis)
-    return new Response('missing payload', { status: 400, headers: CORS_HEADERS })
-  }
-
   const authHeader = req.headers.get('Authorization')
   if (!authHeader?.startsWith('Bearer ')) {
     return new Response('Unauthorized', { status: 401, headers: CORS_HEADERS })
@@ -280,36 +269,3 @@ Deno.serve(async (req) => {
   return new Response('missing payload', { status: 400 })
 })
 
-// Neue Ticketbestellung an die Admins der Schule (Schalter „tickets“, Standard an)
-async function ticketAnAdmins(bestellungId: string, ereignis: string): Promise<Response> {
-  const text = (t: string) => new Response(t, { headers: { 'Content-Type': 'text/plain' } })
-  const { data: b } = await supabase.from('ticket_bestellungen')
-    .select('id, schule_id, kaeufer_id, kaeufer_name, demo, events(titel)').eq('id', bestellungId).maybeSingle()
-  if (!b) return new Response('not found', { status: 404, headers: CORS_HEADERS })
-
-  const [{ data: tickets }, { data: kaeufer }, { data: admins }] = await Promise.all([
-    supabase.from('tickets').select('preis').eq('bestellung_id', b.id),
-    b.kaeufer_id ? supabase.from('profiles').select('voller_name').eq('id', b.kaeufer_id).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from('schul_mitgliedschaften').select('user_id').eq('schule_id', b.schule_id).eq('aktiv', true).in('rolle', ['admin', 'superadmin']),
-  ])
-  const ids = [...new Set((admins ?? []).map((a: { user_id: string }) => a.user_id))].filter(id => id !== b.kaeufer_id)
-  if (!ids.length) return text('ok – 0')
-
-  const { data: prefs } = await supabase.from('profiles').select('id, email_benachrichtigungen').in('id', ids)
-  const recipients = (prefs ?? [])
-    .filter((p: { email_benachrichtigungen: Record<string, unknown> | null }) => {
-      const push = p.email_benachrichtigungen?.push as Record<string, boolean> | undefined
-      return push?.tickets !== false
-    })
-    .map((p: { id: string }) => ({ id: p.id, url: APP_URL + '/admin/events' }))
-
-  const anzahl = tickets?.length ?? 0
-  const summe = (tickets ?? []).reduce((s: number, t: { preis: number }) => s + Math.round(Number(t.preis) * 100), 0) / 100
-  const name = (b.kaeufer_name as string | null) || (kaeufer as { voller_name?: string } | null)?.voller_name || 'Jemand'
-  const titel = (b.events as { titel?: string } | null)?.titel ?? 'Veranstaltung'
-  const ueberschrift = ereignis === 'reserviert' ? '🎟️ Neue Reservierung' : ereignis === 'online' ? '🎟️ Online verkauft' : '🎟️ Neue Tickets'
-  const betrag = summe > 0 ? ` – ${summe.toFixed(2).replace('.', ',')} €` : ''
-  const zusatz = (ereignis === 'reserviert' ? ', noch nicht bezahlt' : '') + (b.demo ? ' (Demo)' : '')
-  const n = await sendPushToRecipients(recipients, ueberschrift, `${name}: ${anzahl} ${anzahl === 1 ? 'Ticket' : 'Tickets'} für „${titel}“${betrag}${zusatz}`)
-  return text(`ok – ${n}`)
-}

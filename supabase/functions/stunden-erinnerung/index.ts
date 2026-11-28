@@ -23,9 +23,13 @@ Deno.serve(async (req) => {
   // Nur Weg und Kennwort prüfen, nichts versenden
   if (req.headers.get('x-nur-pruefen')) return new Response('ok – geprüft', { status: 200 })
 
-  // Zweiter interner Auftrag (pg_cron konto-dateien-loeschen)
-  const { aufgabe } = await req.json().catch(() => ({})) as { aufgabe?: string }
+  // Weitere interne Aufträge: pg_cron konto-dateien-loeschen, Trigger ticket_bestellung_melden
+  const { aufgabe, bestellung_id, ereignis } = await req.json().catch(() => ({})) as { aufgabe?: string; bestellung_id?: string; ereignis?: string }
   if (aufgabe === 'dateien') return await kontoDateienLoeschen(supabase)
+  if (aufgabe === 'ticket_admin' && bestellung_id && ereignis) {
+    const { ticketAnAdmins } = await import('./ticketMeldung.ts')
+    return await ticketAnAdmins(supabase, webpush, APP_URL, bestellung_id, ereignis)
+  }
   if (aufgabe) return new Response('Unbekannte Aufgabe', { status: 400 })
 
   const jetzt = new Date()
