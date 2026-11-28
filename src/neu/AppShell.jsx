@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { Link, Outlet, useLocation, matchPath } from 'react-router-dom'
 import { House, CalendarDays, Music, CircleUser, Users, Landmark, Heart } from 'lucide-react'
 import { useApp } from '../context/AppContext'
@@ -95,8 +95,6 @@ export default function AppShell() {
   const neueVersion = useVersionBereit()
 
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
-  const leiste = useRef(null)
-  useLeisteAusrichten(leiste, rolle === 'superadmin')
 
   const badgeFuer = r => (r.label === 'n_tab_ich' ? ungelesen.length : 0)
 
@@ -138,7 +136,7 @@ export default function AppShell() {
 
       {/* Handy: Reiterleiste */}
       {!vollbild && (
-        <nav ref={leiste} className="n-reiterleiste" aria-label={T('n_hauptmenue')}>
+        <nav className="n-reiterleiste" aria-label={T('n_hauptmenue')}>
           {reiter.map((r, i) => {
             const aktiv = istAktiv(r, pathname, i === 0)
             const Icon = r.icon
@@ -176,43 +174,6 @@ export default function AppShell() {
       <style>{UI_CSS + SHELL_CSS}</style>
     </div>
   )
-}
-
-// iOS (Home-Bildschirm-App): Beim Kaltstart ist das Anzeigefenster um die Höhe der
-// Statusleiste zu kurz (unten weißer Streifen, Reiterleiste zu hoch), bis iOS bei der
-// ersten Bedienung neu misst. Scrollen und Viewport-Umschalten helfen nicht (gemessen); vorerst nur Messung.
-function iosLuecke() {
-  const standalone = navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches
-  if (!standalone || !/iPhone|iPod/.test(navigator.userAgent)) return 0
-  const hoch = window.matchMedia?.('(orientation: portrait)').matches
-  const soll = hoch ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)
-  const luecke = soll - window.innerHeight
-  return luecke > 0 && luecke <= 100 ? luecke : 0
-}
-
-function useLeisteAusrichten(ref, messen) {
-  useEffect(() => {
-    if (!messen) return
-    iosMessung('start')
-    const spaeter = setTimeout(() => iosMessung('nach 2s'), 2000)
-    const tipp = () => setTimeout(() => iosMessung('nach Tipp'), 300)
-    window.addEventListener('touchstart', tipp, { once: true, passive: true })
-    return () => { clearTimeout(spaeter); window.removeEventListener('touchstart', tipp) }
-  }, [ref, messen])
-}
-
-// Nur für Superadmins auf dem iPhone: Messwerte oben einblenden (vorübergehend, zur Fehlersuche)
-function iosMessung(wann) {
-  if (!iosLuecke() && !document.getElementById('ios-messung')) return
-  let el = document.getElementById('ios-messung')
-  if (!el) {
-    el = document.createElement('div')
-    el.id = 'ios-messung'
-    el.style.cssText = 'position:fixed;top:env(safe-area-inset-top,0px);left:8px;z-index:99999;font:11px/1.3 monospace;background:rgba(0,0,0,.75);color:#fff;padding:4px 6px;border-radius:6px;pointer-events:none;white-space:pre'
-    document.body.appendChild(el)
-  }
-  const z = `${wann} ${Math.round(performance.now())}ms: iH ${window.innerHeight} vv ${Math.round(window.visualViewport?.height ?? 0)} sH ${screen.height} sa ${navigator.standalone}`
-  el.textContent = (el.textContent ? el.textContent + '\n' : '') + z
 }
 
 const SHELL_CSS = `
