@@ -180,7 +180,7 @@ export default function AppShell() {
 
 // iOS (Home-Bildschirm-App): Beim Kaltstart ist das Anzeigefenster um die Höhe der
 // Statusleiste zu kurz (unten weißer Streifen, Reiterleiste zu hoch), bis iOS bei der
-// ersten Bedienung neu misst. Scrollen hilft nicht (gemessen), deshalb die Viewport-Angabe umschalten.
+// ersten Bedienung neu misst. Scrollen und Viewport-Umschalten helfen nicht (gemessen); vorerst nur Messung.
 function iosLuecke() {
   const standalone = navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches
   if (!standalone || !/iPhone|iPod/.test(navigator.userAgent)) return 0
@@ -192,51 +192,12 @@ function iosLuecke() {
 
 function useLeisteAusrichten(ref, messen) {
   useEffect(() => {
-    let rahmen = 0, versuche = 0
-    const ausrichten = () => {
-      cancelAnimationFrame(rahmen)
-      rahmen = requestAnimationFrame(() => {
-        if (iosLuecke() && versuche++ < 8) {
-          // Viewport-Angabe kurz umschalten: zwingt iOS, Safe-Area und Fenstergröße neu zu berechnen
-          const meta = document.querySelector('meta[name="viewport"]')
-          const inhalt = meta?.getAttribute('content')
-          if (meta && inhalt) {
-            meta.setAttribute('content', inhalt.replace(/,\s*viewport-fit=cover/, ''))
-            requestAnimationFrame(() => {
-              meta.setAttribute('content', inhalt)
-              setTimeout(() => { if (messen) iosMessung('nachher') }, 100)
-            })
-          }
-        }
-        const el = ref.current
-        if (el) {
-          el.style.position = 'absolute'
-          void el.offsetHeight
-          el.style.position = ''
-        }
-      })
-    }
-    if (messen) iosMessung('start')
+    if (!messen) return
+    iosMessung('start')
+    const spaeter = setTimeout(() => iosMessung('nach 2s'), 2000)
     const tipp = () => setTimeout(() => iosMessung('nach Tipp'), 300)
-    if (messen) window.addEventListener('touchstart', tipp, { once: true, passive: true })
-    const zeiten = [0, 150, 500, 1200, 2500].map(ms => setTimeout(ausrichten, ms))
-    const sichtbar = () => { if (document.visibilityState === 'visible') ausrichten() }
-    const vv = window.visualViewport
-    window.addEventListener('resize', ausrichten)
-    window.addEventListener('orientationchange', ausrichten)
-    window.addEventListener('pageshow', ausrichten)
-    document.addEventListener('visibilitychange', sichtbar)
-    vv?.addEventListener('resize', ausrichten)
-    return () => {
-      zeiten.forEach(clearTimeout)
-      cancelAnimationFrame(rahmen)
-      window.removeEventListener('touchstart', tipp)
-      window.removeEventListener('resize', ausrichten)
-      window.removeEventListener('orientationchange', ausrichten)
-      window.removeEventListener('pageshow', ausrichten)
-      document.removeEventListener('visibilitychange', sichtbar)
-      vv?.removeEventListener('resize', ausrichten)
-    }
+    window.addEventListener('touchstart', tipp, { once: true, passive: true })
+    return () => { clearTimeout(spaeter); window.removeEventListener('touchstart', tipp) }
   }, [ref, messen])
 }
 
