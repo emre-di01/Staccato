@@ -96,7 +96,7 @@ export default function AppShell() {
 
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   const leiste = useRef(null)
-  useLeisteAusrichten(leiste)
+  useLeisteAusrichten(leiste, rolle === 'superadmin')
 
   const badgeFuer = r => (r.label === 'n_tab_ich' ? ungelesen.length : 0)
 
@@ -178,26 +178,45 @@ export default function AppShell() {
   )
 }
 
-// iOS (Home-Bildschirm-App): Beim Kaltstart stimmen Bildschirmhöhe und Safe-Area
-// noch nicht, die fest unten stehende Reiterleiste sitzt zu hoch, bis WebKit bei
-// der ersten Bedienung neu rechnet. Deshalb nach dem Start und bei Größen- oder
-// Sichtbarkeitswechsel selbst neu ausrichten lassen.
-function useLeisteAusrichten(ref) {
+// iOS (Home-Bildschirm-App): Beim Kaltstart ist das Anzeigefenster um die Höhe der
+// Statusleiste zu kurz (unten weißer Streifen, Reiterleiste zu hoch), bis iOS bei der
+// ersten Bedienung neu misst. Ein echtes Scrollen um 1 px löst das Neumessen aus.
+function iosLuecke() {
+  const standalone = navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches
+  if (!standalone || !/iPhone|iPod/.test(navigator.userAgent)) return 0
+  const hoch = window.matchMedia?.('(orientation: portrait)').matches
+  const soll = hoch ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)
+  const luecke = soll - window.innerHeight
+  return luecke > 0 && luecke <= 100 ? luecke : 0
+}
+
+function useLeisteAusrichten(ref, messen) {
   useEffect(() => {
     let rahmen = 0
+    const html = document.documentElement
     const ausrichten = () => {
       cancelAnimationFrame(rahmen)
       rahmen = requestAnimationFrame(() => {
+        if (iosLuecke()) {
+          const x = window.scrollX, y = window.scrollY
+          html.style.minHeight = 'calc(100% + 2px)'   // Seite kurz scrollbar machen
+          window.scrollTo(x, y + 1)
+          requestAnimationFrame(() => {
+            window.scrollTo(x, y)
+            html.style.minHeight = ''
+            if (messen) iosMessung('nachher')
+          })
+        }
         const el = ref.current
         if (el) {
           el.style.position = 'absolute'
-          void el.offsetHeight   // Layout erzwingen
+          void el.offsetHeight
           el.style.position = ''
         }
-        window.scrollTo(window.scrollX, window.scrollY)
       })
     }
-    const zeiten = [0, 150, 500, 1200].map(ms => setTimeout(ausrichten, ms))
+    if (messen) iosMessung('start')
+    const zeiten = [0, 150, 500, 1200, 2500].map(ms => setTimeout(ausrichten, ms))
     const sichtbar = () => { if (document.visibilityState === 'visible') ausrichten() }
     const vv = window.visualViewport
     window.addEventListener('resize', ausrichten)
@@ -208,13 +227,28 @@ function useLeisteAusrichten(ref) {
     return () => {
       zeiten.forEach(clearTimeout)
       cancelAnimationFrame(rahmen)
+      html.style.minHeight = ''
       window.removeEventListener('resize', ausrichten)
       window.removeEventListener('orientationchange', ausrichten)
       window.removeEventListener('pageshow', ausrichten)
       document.removeEventListener('visibilitychange', sichtbar)
       vv?.removeEventListener('resize', ausrichten)
     }
-  }, [ref])
+  }, [ref, messen])
+}
+
+// Nur für Superadmins auf dem iPhone: Messwerte oben einblenden (vorübergehend, zur Fehlersuche)
+function iosMessung(wann) {
+  if (!iosLuecke() && !document.getElementById('ios-messung')) return
+  let el = document.getElementById('ios-messung')
+  if (!el) {
+    el = document.createElement('div')
+    el.id = 'ios-messung'
+    el.style.cssText = 'position:fixed;top:env(safe-area-inset-top,0px);left:8px;z-index:99999;font:11px/1.3 monospace;background:rgba(0,0,0,.75);color:#fff;padding:4px 6px;border-radius:6px;pointer-events:none;white-space:pre'
+    document.body.appendChild(el)
+  }
+  const z = `${wann} ${Math.round(performance.now())}ms: iH ${window.innerHeight} vv ${Math.round(window.visualViewport?.height ?? 0)} sH ${screen.height} sa ${navigator.standalone}`
+  el.textContent = (el.textContent ? el.textContent + '\n' : '') + z
 }
 
 const SHELL_CSS = `
