@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { applyTheme, THEMES } from '../themes/themes'
 import { t as translate } from '../i18n/translations'
 import OneSignal from 'react-onesignal'
+import { SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { isNative } from '../lib/nativePush'
 import { pushErneuern } from '../lib/pushErneuern'
 import { geraetLeeren, pushAbmelden } from '../lib/geraet'
@@ -97,6 +98,8 @@ export function AppProvider({ children }) {
     }
     localStorage.setItem('staccato_theme', theme)
     localStorage.setItem('staccato_dark', darkMode)
+    // Farbe der Uhr/Symbole oben: richtet sich nach der App, nicht nach dem Gerät
+    if (isNative) SystemBars.setStyle({ style: darkMode ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {})
     localStorage.setItem('staccato_altes_design', String(altesDesign))
     if (rolleGeladen) localStorage.setItem('staccato_neues_design_aktiv', String(neuesDesignAktiv))
   }, [theme, darkMode, schule?.farbe, altesDesign, neuesDesignAktiv, rolleGeladen])

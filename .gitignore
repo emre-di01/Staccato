@@ -11,3 +11,5 @@ android/app/*.jks
 android/app/*.keystore
 .env.test
 supabase/tests/shop-e2e/e2e.env
+dist-app/
+infra/android/ausgabe/

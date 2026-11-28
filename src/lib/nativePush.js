@@ -65,10 +65,7 @@ export function setupNativePushListeners(navigate) {
 
   PushNotifications.addListener('pushNotificationActionPerformed', action => {
     const url = action.notification.data?.url
-    if (url) {
-      const path = url.replace(window.location.origin, '')
-      navigate(path)
-    }
+    if (url) navigate(url)
   }).then(h => handlers.push(h))
 
   return () => handlers.forEach(h => h.remove())

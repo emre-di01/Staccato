@@ -2,6 +2,10 @@
 
 export const translations = {
   de: {
+    // Android-App
+    app_gespeichert: 'In „Downloads“ gespeichert',
+    app_speichern_fehler: 'Das hat leider nicht geklappt.',
+
     // App
     app_name: 'Staccato',
     app_tagline: 'Musikschule Management',
@@ -2589,6 +2593,10 @@ export const translations = {
   },
 
   en: {
+    // Android-App
+    app_gespeichert: 'Saved to “Downloads”',
+    app_speichern_fehler: 'Sorry, that didn’t work.',
+
     app_name: 'Staccato',
     app_tagline: 'Music School Management',
 
@@ -5154,6 +5162,10 @@ export const translations = {
   },
 
   tr: {
+    // Android-App
+    app_gespeichert: '“İndirilenler” klasörüne kaydedildi',
+    app_speichern_fehler: 'Maalesef olmadı.',
+
     app_name: 'Staccato',
     app_tagline: 'Müzik Okulu Yönetimi',
 

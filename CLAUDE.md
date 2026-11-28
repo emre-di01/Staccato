@@ -68,7 +68,11 @@ Dieser Token wird von `supabase db push` benötigt um Migrationen auf die Cloud-
 ./deploy.sh build     # Nur Frontend-Build mit aktuellem .env
 ./deploy.sh env prod  # Nur .env.prod → .env kopieren (kein Build, keine Migrationen)
 ./deploy.sh env dev   # Nur .env.dev → .env kopieren (kein Build, keine Migrationen)
+./deploy.sh android   # Android-Release: AAB aus main, versionCode automatisch, Upload zu Play (docs/android.md)
+infra/dev/demo-daten.sh  # Fiktive Demo-Schule „Musikschule Klangwerk“ in die Dev-Cloud (wiederholbar, nie Prod)
 ```
+
+**Demo-Daten (Dev):** `infra/dev/demo-daten.sh` löscht und erzeugt die Demo-Schule neu (Termine relativ zu heute). Konten `admin@`, `lehrer@`, `schueler@`, `eltern@`, `vorstand@klangwerk.example` u. a., gemeinsames Passwort `DEMO_PASSWORT` in `.env.dev`. Das Dev-Testkonto ist zusätzlich Admin der Demo-Schule. Nur erfundene Daten und gemeinfreie Liedtexte.
 
 ### Was `./deploy.sh prod` tut (main-Branch)
 
@@ -693,10 +697,15 @@ Migration files in `supabase/migrations/` — applied in filename order by `supa
 | `20261126000000_ticket_pruefen.sql` | Prüfmodus am Einlass: `ticket_pruefen(event, code)` (Rechte wie `ticket_scannen`, ohne Zeitfenster, entwertet und protokolliert nichts); `meine_scan_events()` liefert `helfer` (Freigabe „Scannen“ → Startseitenkarte „Prüfen und üben“ schon vor dem Einlass). Probe-QR `staccato:probe` wird nur im Browser erkannt |
 | `20261128000000_ticket_admin_push.sql` | Trigger `ticket_bestellung_melden`: neue Reservierung/Gratis-Tickets eines Mitglieds und bezahlter Online-Kauf → `send-push` (intern, `x-internal-secret`, Adresse/Kennwort aus dem Vault wie die Stunden-Erinnerung) an die Admins der Schule; Push-Schalter `tickets`. Abendkasse/Kasse melden nichts. Tests: `supabase/tests/benachrichtigungen-e2e/` |
 | `20261128000001_ticket_admin_push_weg.sql` | Trigger meldet über `stunden-erinnerung` (Auftrag `ticket_admin`, `ticketMeldung.ts`) statt `send-push` – `send-push` verlangt ein JWT (verify_jwt), interne Aufrufe ohne JWT nur an Functions mit `verify_jwt = false` |
+| `20261128000002_demo_schule_loeschen_reparieren.sql` | `demo_schule_loeschen` löscht Konten selbst statt über `delete_auth_user` (das lehnt interne Aufrufe ab → Cron `demo-bereinigen` scheiterte bei Demo-Schulen mit Konten); Interessenten vor Räumen, auch Vorstand/Inventar/Ticket-Einstellungen; Konten mit weiteren Schulen werden umgehängt |
 
 > **Ticketshop:** `VITE_TICKETSHOP` = leer (Admins sehen nichts), `test` (dev) oder `live` (Prod). Functions: `STRIPE_LIVE_ERLAUBT=true` (Prod) erlaubt echte Schlüssel (`rk_live_`); Testschlüssel gehen überall und machen den Shop zur Demo. `ZAHLUNG_SCHLUESSEL`, `OEFFENTLICHE_API_URL`, `STRIPE_LIVE_ERLAUBT` stehen in `config.toml`/`supabase/.env`. Neue Functions und geänderte Secrets kennt der Edge-Container erst nach Neuanlage (`docker restart` reicht nicht). SumUp per OAuth braucht `SUMUP_CLIENT_ID`/`SUMUP_CLIENT_SECRET` (sonst nur API-Schlüssel), Rückadresse `APP_URL/admin/ticketshop/sumup`; `STRIPE_LIVE_ERLAUBT` gilt auch für SumUp. **`supabase secrets set` nie im Projektordner ausführen** – lädt alle Prod-Werte aus `[edge_runtime.secrets]` mit hoch.
 
 **Important — `seed.sql`:** The view `mitglieder_mit_email` is defined in `seed.sql`, not in any migration. It must stay there because views that join `auth.users` cannot use the standard migration flow reliably. `seed.sql` is idempotent (all storage policies use `DO $$ BEGIN...EXCEPTION WHEN duplicate_object THEN NULL; END $$`). Note: migration `20260512000004` also updates this view — both must be kept in sync.
+
+### Android-App
+
+Capacitor 8, Paket `de.staccato.app`, siehe `docs/android.md`. Bauen nur mit `infra/android/bauen.sh` (Docker; Ausgabe `dist-app/`, nie `dist/` = Prod). `window.open`/`a.download`/`navigator.share` ersetzt in der App `src/lib/nativ.js` (neue Seiten brauchen nichts Besonderes); Drucken und Downloads macht `StaccatoPlugin.java`.
 
 ### Live Teaching Session
 

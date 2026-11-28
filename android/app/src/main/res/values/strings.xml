@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Staccato</string>
     <string name="title_activity_main">Staccato</string>
-    <string name="package_name">de.dev401.staccato</string>
-    <string name="custom_url_scheme">de.dev401.staccato</string>
+    <string name="package_name">de.staccato.app</string>
+    <string name="custom_url_scheme">de.staccato.app</string>
 </resources>

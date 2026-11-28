@@ -1,34 +1,40 @@
 apply plugin: 'com.android.application'
 
+// Version kommt aus package.json: 2.9.18 -> 2091800, mehrere Uploads derselben Version über APP_BUILD (0-99)
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def (vMajor, vMinor, vPatch) = appVersion.tokenize('.')*.toInteger()
+def keystorePfad = System.getenv("KEYSTORE_PATH")
+
 android {
-    namespace "de.staccato.app"
-    compileSdk rootProject.ext.compileSdkVersion
+    namespace = "de.staccato.app"
+    compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "de.staccato.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "2.3.1"
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        versionCode vMajor * 1000000 + vMinor * 10000 + vPatch * 100 + (System.getenv("APP_BUILD") ?: "0").toInteger()
+        versionName appVersion
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
-            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
     signingConfigs {
-        release {
-            storeFile file(System.getenv("KEYSTORE_PATH") ?: "staccato.jks")
-            storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
-            keyAlias System.getenv("KEY_ALIAS") ?: "staccato"
-            keyPassword System.getenv("KEY_PASSWORD") ?: ""
+        if (keystorePfad) {
+            release {
+                storeFile file(keystorePfad)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS") ?: "staccato"
+                keyPassword System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+            }
         }
     }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release
+            if (keystorePfad) signingConfig signingConfigs.release
         }
     }
 }
@@ -45,9 +51,6 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    testImplementation "junit:junit:$junitVersion"
-    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

@@ -169,12 +169,16 @@ case "${1:-auto}" in
         ;;
     esac
     ;;
+  android)
+    # Android-Release: sauberer Stand von main → AAB → Google Play (Spur internal), siehe docs/android.md
+    infra/android/release.sh "${2:-main}" "${3:-internal}"
+    ;;
   build)
     log "Frontend bauen..."
     npm run build
     ;;
   *)
-    echo "Usage: ./deploy.sh [auto|prod|dev|env prod|env dev|migrate|build]"
+    echo "Usage: ./deploy.sh [auto|prod|dev|env prod|env dev|migrate|build|android [ref] [spur]]"
     exit 1
     ;;
 esac
