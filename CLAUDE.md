@@ -69,7 +69,8 @@ Dieser Token wird von `supabase db push` benötigt um Migrationen auf die Cloud-
 ./deploy.sh env prod  # Nur .env.prod → .env kopieren (kein Build, keine Migrationen)
 ./deploy.sh env dev   # Nur .env.dev → .env kopieren (kein Build, keine Migrationen)
 ./deploy.sh android   # Android-Release: AAB aus main, versionCode automatisch, Upload zu Play (docs/android.md)
-infra/dev/demo-daten.sh  # Fiktive Demo-Schule „Musikschule Klangwerk“ in die Dev-Cloud (wiederholbar, nie Prod)
+infra/dev/demo-daten.sh  # Fiktive Demo-Schule „Musikschule Klangwerk“ in die Dev-Cloud (wiederholbar)
+infra/dev/demo-daten.sh prod  # Dieselbe Schule auf Prod als Testzugang für den geschlossenen Play-Test (nur Schülerkonto, docs/android.md)
 ```
 
 **Demo-Daten (Dev):** `infra/dev/demo-daten.sh` löscht und erzeugt die Demo-Schule neu (Termine relativ zu heute). Konten `admin@`, `lehrer@`, `schueler@`, `eltern@`, `vorstand@klangwerk.example` u. a., gemeinsames Passwort `DEMO_PASSWORT` in `.env.dev`. Das Dev-Testkonto ist zusätzlich Admin der Demo-Schule. Nur erfundene Daten und gemeinfreie Liedtexte.
@@ -698,6 +699,7 @@ Migration files in `supabase/migrations/` — applied in filename order by `supa
 | `20261128000000_ticket_admin_push.sql` | Trigger `ticket_bestellung_melden`: neue Reservierung/Gratis-Tickets eines Mitglieds und bezahlter Online-Kauf → `send-push` (intern, `x-internal-secret`, Adresse/Kennwort aus dem Vault wie die Stunden-Erinnerung) an die Admins der Schule; Push-Schalter `tickets`. Abendkasse/Kasse melden nichts. Tests: `supabase/tests/benachrichtigungen-e2e/` |
 | `20261128000001_ticket_admin_push_weg.sql` | Trigger meldet über `stunden-erinnerung` (Auftrag `ticket_admin`, `ticketMeldung.ts`) statt `send-push` – `send-push` verlangt ein JWT (verify_jwt), interne Aufrufe ohne JWT nur an Functions mit `verify_jwt = false` |
 | `20261128000002_demo_schule_loeschen_reparieren.sql` | `demo_schule_loeschen` löscht Konten selbst statt über `delete_auth_user` (das lehnt interne Aufrufe ab → Cron `demo-bereinigen` scheiterte bei Demo-Schulen mit Konten); Interessenten vor Räumen, auch Vorstand/Inventar/Ticket-Einstellungen; Konten mit weiteren Schulen werden umgehängt |
+| `20261129000000_geteilte_testkonten.sql` | `geteilte_konten` (RLS ohne Policies): Konten, die viele teilen (Testzugang `schueler@klangwerk.example` für den Play-Test). Trigger auf `auth.users` (Passwort/E-Mail ändern, Löschen), `profiles` (Name, Kontakt, Foto, Erziehungsberechtigte) und `profil_bankdaten` lehnen Änderungen durch das Konto selbst ab. Vor dem Löschen solcher Konten Eintrag entfernen |
 
 > **Ticketshop:** `VITE_TICKETSHOP` = leer (Admins sehen nichts), `test` (dev) oder `live` (Prod). Functions: `STRIPE_LIVE_ERLAUBT=true` (Prod) erlaubt echte Schlüssel (`rk_live_`); Testschlüssel gehen überall und machen den Shop zur Demo. `ZAHLUNG_SCHLUESSEL`, `OEFFENTLICHE_API_URL`, `STRIPE_LIVE_ERLAUBT` stehen in `config.toml`/`supabase/.env`. Neue Functions und geänderte Secrets kennt der Edge-Container erst nach Neuanlage (`docker restart` reicht nicht). SumUp per OAuth braucht `SUMUP_CLIENT_ID`/`SUMUP_CLIENT_SECRET` (sonst nur API-Schlüssel), Rückadresse `APP_URL/admin/ticketshop/sumup`; `STRIPE_LIVE_ERLAUBT` gilt auch für SumUp. **`supabase secrets set` nie im Projektordner ausführen** – lädt alle Prod-Werte aus `[edge_runtime.secrets]` mit hoch.
 

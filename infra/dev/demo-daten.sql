@@ -1,5 +1,5 @@
--- Demo-Daten für die Dev-Cloud: fiktive „Musikschule Klangwerk“.
--- Nur über infra/dev/demo-daten.sh ausführen (setzt __PASSWORT__ ein, prüft dass das Ziel Dev ist).
+-- Demo-Daten: fiktive „Musikschule Klangwerk“ (Dev-Cloud; auf Prod als Testzugang für den geschlossenen Play-Test).
+-- Nur über infra/dev/demo-daten.sh ausführen (setzt __PASSWORT__ und __NUR_TESTKONTO__ ein).
 -- Wiederholbar: löscht die Demo-Schule samt Konten und legt alles neu an, Termine relativ zu heute.
 -- Alle Namen, Adressen und Konten sind erfunden. Liedtexte nur gemeinfrei.
 
@@ -9,6 +9,10 @@ CREATE OR REPLACE FUNCTION pg_temp.d(k text) RETURNS uuid LANGUAGE sql IMMUTABLE
 DO $$
 DECLARE s uuid := pg_temp.d('schule');
 BEGIN
+  -- Sperre geteilter Testkonten aufheben, sonst lassen sie sich nicht löschen
+  IF to_regclass('public.geteilte_konten') IS NOT NULL THEN
+    EXECUTE $q$DELETE FROM public.geteilte_konten WHERE user_id IN (SELECT id FROM auth.users WHERE email LIKE '%@klangwerk.example')$q$;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM schulen WHERE id = s) THEN RETURN; END IF;
   DELETE FROM vorstand_aufgaben WHERE schule_id = s;
   DELETE FROM vorstand_protokolle WHERE schule_id = s;
@@ -66,7 +70,9 @@ INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, e
                         raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
                         confirmation_token, recovery_token, email_change_token_new, email_change)
 SELECT '00000000-0000-0000-0000-000000000000', pg_temp.d(k), 'authenticated', 'authenticated', email,
-       extensions.crypt('__PASSWORT__', extensions.gen_salt('bf')), now(),
+       -- __NUR_TESTKONTO__ (Prod): nur das Schülerkonto bekommt das bekannte Passwort, alle anderen ein zufälliges
+       extensions.crypt(CASE WHEN __NUR_TESTKONTO__ AND k <> 'mia' THEN encode(extensions.gen_random_bytes(24), 'base64')
+                             ELSE '__PASSWORT__' END, extensions.gen_salt('bf')), now(),
        '{"provider":"email","providers":["email"]}'::jsonb,
        jsonb_build_object('voller_name', name, 'schule_id', pg_temp.d('schule')),
        now(), now(), '', '', '', ''
@@ -86,6 +92,18 @@ FROM demo_konten k WHERE p.id = pg_temp.d(k.k);
 
 INSERT INTO schul_mitgliedschaften (user_id, schule_id, rolle, aktiv)
 SELECT pg_temp.d(k), pg_temp.d('schule'), rolle, true FROM demo_konten;
+
+-- Keine Mails an die erfundenen Adressen (.example ist nie zustellbar)
+UPDATE profiles SET email_benachrichtigungen = '{"lesson_reminder":false,"event_invite":false,"hausaufgaben":false,
+  "neues_dokument":false,"new_message":false,"new_piece":false,"stunde_abgesagt":false,"push":{"tickets":false}}'::jsonb
+WHERE id IN (SELECT pg_temp.d(k) FROM demo_konten);
+
+-- Schülerkonto Mia wird von vielen geteilt (Tester): Passwort, E-Mail, persönliche Angaben, Löschen gesperrt
+DO $$ BEGIN
+  IF to_regclass('public.geteilte_konten') IS NOT NULL THEN
+    EXECUTE $q$INSERT INTO public.geteilte_konten (user_id, notiz) VALUES ($q$ || quote_literal(pg_temp.d('mia')) || $q$::uuid, 'Demo-Schülerkonto für Tester') ON CONFLICT DO NOTHING$q$;
+  END IF;
+END $$;
 
 -- Das bestehende Dev-Testkonto wird zusätzlich Admin der Demo-Schule (Schulwechsler)
 INSERT INTO schul_mitgliedschaften (user_id, schule_id, rolle, aktiv)

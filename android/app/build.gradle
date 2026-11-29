@@ -4,6 +4,8 @@ apply plugin: 'com.android.application'
 def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def (vMajor, vMinor, vPatch) = appVersion.tokenize('.')*.toInteger()
 def keystorePfad = System.getenv("KEYSTORE_PATH")
+// TesterMob nur in Builds für den geschlossenen Test (release.sh setzt TESTERMOB_APP_ID, nie für production)
+def testermobId = System.getenv("TESTERMOB_APP_ID") ?: ""
 
 android {
     namespace = "de.staccato.app"
@@ -14,11 +16,18 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode vMajor * 1000000 + vMinor * 10000 + vPatch * 100 + (System.getenv("APP_BUILD") ?: "0").toInteger()
         versionName appVersion
+        buildConfigField "String", "TESTERMOB_APP_ID", "\"${testermobId}\""
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    sourceSets {
+        main.java.srcDirs += testermobId ? 'src/testermob/java' : 'src/ohne-testermob/java'
     }
     signingConfigs {
         if (keystorePfad) {

@@ -25,7 +25,7 @@ else
 fi
 # Begrenzt, damit Prod auf demselben Server nicht leidet
 docker run --rm --memory=4g --cpus=3 -u "$(id -u):$(id -g)" -e HOME=/cache -e GRADLE_USER_HOME=/cache/gradle \
-  -v /etc/passwd:/etc/passwd:ro -e APP_BUILD="${APP_BUILD:-0}" "${EXTRA[@]}" \
+  -v /etc/passwd:/etc/passwd:ro -e APP_BUILD="${APP_BUILD:-0}" -e TESTERMOB_APP_ID="${TESTERMOB_APP_ID:-}" "${EXTRA[@]}" \
   -v "$PWD":/app -v "$HOME/.cache/staccato-android":/cache -w /app $BILD \
   bash -c "npx cap sync android && cd android && ./gradlew $AUFGABE --no-daemon --console=plain"
 

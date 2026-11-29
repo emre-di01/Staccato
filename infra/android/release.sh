@@ -49,9 +49,16 @@ done
 if (( HOECHSTER > BASIS + 99 )); then echo "Bei Play liegt schon ein höherer versionCode ($HOECHSTER) als $VERSION – Version erhöhen"; exit 1; fi
 if (( HOECHSTER >= BASIS + 99 )); then echo "Für $VERSION sind alle 100 Builds vergeben – Version erhöhen"; exit 1; fi
 if (( HOECHSTER >= BASIS )); then APP_BUILD=$(( HOECHSTER - BASIS + 1 )); else APP_BUILD=0; fi
-echo "Release $VERSION (versionCode $(( BASIS + APP_BUILD ))) aus $REF"
+# TesterMob (geschlossener Test, docs/android.md): nur in der Spur alpha und nur mit ~/.staccato-android/testermob.env
+TESTERMOB_APP_ID=""
+TM_DATEI="${STACCATO_ANDROID_SCHLUESSEL:-$HOME/.staccato-android}/testermob.env"
+if [ "$SPUR" = alpha ] && [ -f "$TM_DATEI" ]; then
+  TESTERMOB_APP_ID=$(grep -E '^TESTERMOB_APP_ID=' "$TM_DATEI" | cut -d= -f2- | tr -d '"[:space:]')
+  [[ "$TESTERMOB_APP_ID" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "TESTERMOB_APP_ID in $TM_DATEI fehlt oder ungültig"; exit 1; }
+fi
+echo "Release $VERSION (versionCode $(( BASIS + APP_BUILD ))) aus $REF${TESTERMOB_APP_ID:+ – mit TesterMob}"
 
-STACCATO_QUELLE="$QUELLE" APP_BUILD=$APP_BUILD "$WERKZEUG/bauen.sh" release
+STACCATO_QUELLE="$QUELLE" APP_BUILD=$APP_BUILD TESTERMOB_APP_ID="$TESTERMOB_APP_ID" "$WERKZEUG/bauen.sh" release
 AAB="$WERKZEUG/ausgabe/staccato-$VERSION-$APP_BUILD.aab"
 
 if [ "$HOCHLADEN" = 1 ]; then
