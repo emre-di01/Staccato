@@ -11,7 +11,7 @@ In `infra/android/store/texte/<de|en|tr>/`: `titel.txt`, `kurzbeschreibung.txt`,
 
 In `infra/android/store/screenshots/` (neu erzeugen mit `infra/android/store/screenshots.sh`):
 - `de-1-start.png` … `de-7-dunkel.png`: Telefon-Screenshots 1080 × 1920 aus der Demo-Schule auf Dev
-- `feature-1024x500.png`: Feature-Grafik (`infra/android/store/screenshots.sh feature`)
+- `app-symbol-512.png`: App-Symbol für Play (volle Fläche, Play rundet selbst) und `feature-1024x500.png`: Vorstellungsgrafik (beide `infra/android/store/screenshots.sh feature`)
 
 ## Weitere Angaben
 
@@ -22,4 +22,4 @@ In `infra/android/store/screenshots/` (neu erzeugen mit `infra/android/store/scr
 | Datenschutzerklärung | https://app.staccato-music.de/datenschutz |
 | Konto löschen (Datensicherheit) | https://app.staccato-music.de/konto-loeschen |
 | App-Zugriff | `schueler@klangwerk.example`, Passwort `TESTZUGANG_PASSWORT` aus `.env.prod` |
-| App-Symbol (512 × 512) | `public/icon-512.png` |
+| App-Symbol (512 × 512) | `infra/android/store/screenshots/app-symbol-512.png` (nicht `public/icon-512.png`, das hat eigene Ecken und Rand) |
