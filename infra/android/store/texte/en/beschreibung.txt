@@ -1,0 +1,27 @@
+Staccato is the app for music schools and music associations: for students, parents, teachers, board members and administrators.
+
+For students and parents
+• Schedule with lessons and events
+• Sheet music, lyrics, chords and recordings for every piece
+• Homework and notes from your lessons
+• View attendance and excuse yourself from lessons
+• Messages from your music school and teachers
+• Concert tickets right in the app
+
+For teachers
+• Manage courses, lessons and attendance
+• Repertoire with sheet music (PDF), audio, lyrics and transposable chords
+• Live lessons: show the current piece on your students' devices or a projector
+• Messages to individual students or whole courses
+
+For administrators and boards
+• Members, rooms, instruments and inventory
+• Events with RSVPs and ticket sales
+• Board goals, tasks and meeting minutes
+
+Good to know
+• Staccato is for members of music schools that use Staccato. Your music school gives you an account by invitation. There is no open sign-up.
+• You can export your data at any time and delete your account in the app.
+• German, English and Turkish, dark mode and large text.
+
+Your music school doesn't use Staccato yet? Learn more at staccato-music.de

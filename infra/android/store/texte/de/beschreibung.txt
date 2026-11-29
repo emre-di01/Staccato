@@ -1,0 +1,27 @@
+Staccato ist die App für Musikschulen und Musikvereine: für Schülerinnen und Schüler, Eltern, Lehrkräfte, Vorstand und Verwaltung.
+
+Für Schüler und Eltern
+• Stundenplan mit Unterricht und Veranstaltungen
+• Noten, Liedtexte, Akkorde und Aufnahmen zu jedem Stück
+• Hausaufgaben und Notizen aus dem Unterricht
+• Anwesenheit ansehen und Stunden entschuldigen
+• Nachrichten von der Musikschule und den Lehrkräften
+• Tickets für Konzerte direkt in der App
+
+Für Lehrkräfte
+• Kurse, Stunden und Anwesenheit verwalten
+• Repertoire mit Noten (PDF), Audio, Liedtext und Akkorden zum Transponieren
+• Live-Unterricht: das aktuelle Stück auf die Geräte der Schüler oder den Beamer bringen
+• Nachrichten an einzelne Schüler oder ganze Kurse
+
+Für Verwaltung und Vorstand
+• Mitglieder, Räume, Instrumente und Inventar
+• Veranstaltungen mit Zusagen und Ticketverkauf
+• Ziele, Aufgaben und Protokolle des Vorstands
+
+Gut zu wissen
+• Staccato ist für Mitglieder von Musikschulen, die Staccato nutzen. Dein Konto bekommst du von deiner Musikschule per Einladung. Eine freie Registrierung gibt es nicht.
+• Du kannst deine Daten jederzeit exportieren und dein Konto in der App löschen.
+• Deutsch, Englisch und Türkisch, dunkles Design und große Schrift.
+
+Deine Musikschule nutzt Staccato noch nicht? Mehr unter staccato-music.de

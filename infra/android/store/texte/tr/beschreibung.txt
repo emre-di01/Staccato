@@ -1,0 +1,27 @@
+Staccato, müzik okulları ve müzik dernekleri için bir uygulamadır: öğrenciler, veliler, öğretmenler, yönetim kurulu ve idare için.
+
+Öğrenciler ve veliler için
+• Dersler ve etkinliklerle ders programı
+• Her parça için notalar, şarkı sözleri, akorlar ve kayıtlar
+• Derslerden ödevler ve notlar
+• Devam durumunu görme ve derse katılamayacağını bildirme
+• Müzik okulundan ve öğretmenlerden mesajlar
+• Konser biletleri doğrudan uygulamada
+
+Öğretmenler için
+• Kursları, dersleri ve devam durumunu yönetme
+• Notalar (PDF), ses, şarkı sözü ve transpoze edilebilir akorlarla repertuvar
+• Canlı ders: güncel parçayı öğrencilerin cihazlarına veya projeksiyona gönderme
+• Tek tek öğrencilere veya tüm kursa mesaj
+
+İdare ve yönetim kurulu için
+• Üyeler, odalar, enstrümanlar ve envanter
+• Katılım onaylı etkinlikler ve bilet satışı
+• Yönetim kurulu hedefleri, görevleri ve tutanakları
+
+Bilmekte fayda var
+• Staccato, Staccato kullanan müzik okullarının üyeleri içindir. Hesabını müzik okulun davetle verir. Serbest kayıt yoktur.
+• Verilerini istediğin zaman dışa aktarabilir ve hesabını uygulamada silebilirsin.
+• Almanca, İngilizce ve Türkçe, karanlık mod ve büyük yazı.
+
+Müzik okulun henüz Staccato kullanmıyor mu? Daha fazlası: staccato-music.de
