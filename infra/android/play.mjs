@@ -98,6 +98,18 @@ async function hochladen(t, datei, spur = 'internal', status = 'completed') {
   }
 }
 
+async function status(t) {
+  const edit = await api(t, '/edits', { method: 'POST', body: {} })
+  try {
+    const { tracks = [] } = await api(t, `/edits/${edit.id}/tracks`)
+    for (const s of tracks) for (const r of s.releases || [])
+      console.log(`${s.track.padEnd(12)} ${String(r.name || '').padEnd(14)} ${(r.versionCodes || []).join(',').padEnd(10)} ${r.status}`)
+    if (!tracks.length) console.log('keine Spuren')
+  } finally {
+    await api(t, `/edits/${edit.id}`, { method: 'DELETE' }).catch(() => {})
+  }
+}
+
 const [befehl, ...arg] = process.argv.slice(2)
 try {
   statSync(KONTO)
@@ -107,5 +119,6 @@ try {
 }
 const t = await token()
 if (befehl === 'hoechster') console.log(await hoechster(t))
+else if (befehl === 'status') await status(t)
 else if (befehl === 'hochladen' && arg[0]) await hochladen(t, ...arg)
-else { console.error('Aufruf: play.mjs hoechster | hochladen <aab> [spur] [status]'); process.exit(2) }
+else { console.error('Aufruf: play.mjs hoechster | status | hochladen <aab> [spur] [status]'); process.exit(2) }

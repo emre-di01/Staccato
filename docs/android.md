@@ -37,7 +37,7 @@ Ablauf bei einem neuen Release: wie gewohnt `./deploy.sh prod` (Web), danach `./
 2. IAM → Dienstkonten → neues Konto (ohne Rollen) → Schlüssel → JSON herunterladen.
 3. Play Console → Nutzer und Berechtigungen → E-Mail des Dienstkontos einladen, nur für die App Staccato: „Releases verwalten“ (Test-Spuren reichen, Produktion nur wenn gewünscht).
 4. JSON auf den Server: `~/.staccato-android/play-dienstkonto.json`, `chmod 600`. Nie ins Repo.
-5. Prüfen: `node infra/android/play.mjs hoechster` gibt den höchsten versionCode bei Play aus.
+5. Prüfen: `node infra/android/play.mjs hoechster` gibt den höchsten versionCode bei Play aus, `node infra/android/play.mjs status` alle Spuren mit Status.
 
 ## Geschlossener Test (Testers Community)
 
