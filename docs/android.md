@@ -83,6 +83,6 @@ anderen Spuren, ist nichts davon in der App.
 ## Offen
 
 1. Interner Test, dann geschlossener Test über Testers Community (siehe oben)
-2. `assetlinks.json`
+2. ~~`assetlinks.json`~~ erledigt 2026-11-29 (`public/.well-known/assetlinks.json`, Play-Signatur- + Upload-Schlüssel; neuer Signaturschlüssel → Fingerabdruck über `generatedApks` der Play-API)
 3. Push: Firebase-Dienstschlüssel, Kanal `staccato_default`, Token beim Abmelden löschen, mehrere Geräte je Konto (heute eindeutig je Nutzer+Plattform), `stunden-erinnerung` über FCM
 4. Store-Eintrag: Screenshots, Datensicherheit, Testzugang für die Prüfung, Webseite zur Kontolöschung, Inhalte melden/blockieren (Nachrichten)
