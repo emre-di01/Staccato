@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "de.staccato.app",
+      "sha256_cert_fingerprints": [
+        "C5:3C:40:25:BB:66:1C:69:E9:A7:7A:DA:3F:CA:20:52:50:03:0F:3D:F1:9D:3E:F5:1E:F9:31:A1:7A:71:F6:C3",
+        "6F:09:BE:0A:2E:95:26:D7:C7:F8:F6:B3:75:BF:82:DE:D7:77:1D:26:93:B6:B9:8D:AA:67:C7:99:C9:6A:44:8B"
+      ]
+    }
+  }
+]
