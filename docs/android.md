@@ -39,11 +39,12 @@ Ablauf bei einem neuen Release: wie gewohnt `./deploy.sh prod` (Web), danach `./
 4. JSON auf den Server: `~/.staccato-android/play-dienstkonto.json`, `chmod 600`. Nie ins Repo.
 5. Prüfen: `node infra/android/play.mjs hoechster` gibt den höchsten versionCode bei Play aus.
 
-## Geschlossener Test mit TesterMob
+## Geschlossener Test (Testers Community)
 
 Privates Play-Konto: 12 Tester müssen 14 Tage am Stück im geschlossenen Test (Spur `alpha`) sein. Die Tester kommen
-von TesterMob (testermob.com, 9,99 $ je App, Zahlung in USDT). Die 14 Tage laufen ab dem 12. Tester; fallen Tester
-weg, kann der Zähler zurückspringen.
+von Testers Community (testerscommunity.com, 14 € je App für 15 Tester, Karte über Stripe, Geld zurück ohne
+Produktionsfreigabe). Die 14 Tage laufen ab dem 12. Tester; fallen Tester weg, kann der Zähler zurückspringen.
+TesterMob (nur USDT) wurde verworfen, der Tracker dafür bleibt im Code, ist aber aus (siehe unten).
 
 **Testzugang** (die App braucht ein Konto): fiktive „Musikschule Klangwerk“ auf Prod, nur ein Schülerkonto.
 
@@ -52,29 +53,26 @@ infra/dev/demo-daten.sh prod     # legt die Demo-Schule auf Prod an (erneuter La
 ```
 
 - Zugang: `schueler@klangwerk.example`, Passwort `TESTZUGANG_PASSWORT` in `.env.prod`. Alle anderen Demo-Konten
-  haben ein unbekanntes Zufallspasswort. Dieselben Daten unter „App-Zugriff“ für die Google-Prüfung eintragen.
+  haben ein unbekanntes Zufallspasswort. Dieselben Daten unter „App-Zugriff“ für die Google-Prüfung eintragen
+  und dem Testerdienst für die Tester mitgeben.
 - Das Konto steht in `geteilte_konten` (Migration `20261129000000`): Passwort/E-Mail ändern, Konto löschen,
   Name/Kontaktdaten/Foto und Bankdaten sind gesperrt, Einstellungen gehen. Keine Mails an die `.example`-Adressen.
+- Termine der Demo-Schule reichen 8 Wochen ab dem Einspielen.
 - Nach dem Test: Schule und Konten löschen (`demo_schule_loeschen`, vorher `geteilte_konten` leeren).
 
-**TesterMob-Tracker** nur in Test-Builds: `TesterMob.java` in `android/app/src/testermob/` (eigener Nachbau der
-TesterMob-Bibliothek, keine fremde .aar), sonst ein leerer Platzhalter aus `src/ohne-testermob/`. Sendet nur die
-vom Tester eingegebene E-Mail, Nutzungszeiten, Android-Version und versionCode an `dashboard.testermob.com`.
-
-```bash
-echo 'TESTERMOB_APP_ID=<aus dem TesterMob-Dashboard>' > ~/.staccato-android/testermob.env; chmod 600 ~/.staccato-android/testermob.env
-./deploy.sh android main alpha   # mit Tracker (nur Spur alpha und nur wenn testermob.env existiert)
-./deploy.sh android              # internal/production: immer ohne Tracker
-```
-
 Ablauf:
-1. Store-Eintrag, Inhaltsbewertung, Datensicherheit, Zielgruppe, Datenschutzerklärung, App-Zugriff (Testzugang) ausfüllen.
-2. Play Console → Geschlossener Test (alpha) → Länder wählen, Tester-Liste per E-Mail anlegen.
-3. `./deploy.sh android main alpha`, Version in der Play Console zur Prüfung senden; Opt-in-Link kopieren.
-4. TesterMob-Dashboard: App anlegen (App-ID → `testermob.env`, dann Schritt 3 neu bauen), Opt-in-Link eintragen,
-   bezahlen. Die Gmail-Adressen der Tester in die Tester-Liste übernehmen.
-5. 14 Tage laufen lassen, Updates weiter mit `./deploy.sh android main alpha`.
-6. Produktionszugriff beantragen. Die Version für `production` immer ohne Tracker bauen.
+1. Play Console: Store-Eintrag, Inhaltsbewertung, Datensicherheit, Zielgruppe, Datenschutzerklärung,
+   App-Zugriff (Testzugang) ausfüllen.
+2. Geschlossener Test (alpha) → Länder (alle, in denen die Tester sind) → Tester: Google Group von Testers Community.
+3. `./deploy.sh android main alpha` (Entwurf), Version in der Play Console zur Prüfung senden; Opt-in-Link kopieren.
+4. Testers Community: App eintragen, bezahlen, Opt-in-Link und Testzugang angeben.
+5. 14 Tage laufen lassen, mindestens ein kleines Update mit `./deploy.sh android main alpha`.
+6. Produktionszugriff beantragen.
+
+**TesterMob-Tracker** (nur falls doch TesterMob): `TesterMob.java` in `android/app/src/testermob/` (Nachbau der
+TesterMob-Bibliothek, keine fremde .aar), sonst ein leerer Platzhalter aus `src/ohne-testermob/`. Aktiv nur in der
+Spur `alpha` und nur mit `~/.staccato-android/testermob.env` (`TESTERMOB_APP_ID=…`). Ohne diese Datei, und in allen
+anderen Spuren, ist nichts davon in der App.
 
 ## Besonderheiten
 
@@ -84,7 +82,7 @@ Ablauf:
 
 ## Offen
 
-1. Interner Test, dann geschlossener Test mit TesterMob (siehe oben)
+1. Interner Test, dann geschlossener Test über Testers Community (siehe oben)
 2. `assetlinks.json`
 3. Push: Firebase-Dienstschlüssel, Kanal `staccato_default`, Token beim Abmelden löschen, mehrere Geräte je Konto (heute eindeutig je Nutzer+Plattform), `stunden-erinnerung` über FCM
 4. Store-Eintrag: Screenshots, Datensicherheit, Testzugang für die Prüfung, Webseite zur Kontolöschung, Inhalte melden/blockieren (Nachrichten)
