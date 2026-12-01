@@ -1,12 +1,20 @@
 import { useState, useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { CHANGELOG, CURRENT_VERSION } from '../changelog'
 
 const LS_KEY = 'staccato_seen_version'
 
+// Öffentliche Seiten (Ticketshop, Beamer, Live-Stunde, Rechtsseiten …) zeigen
+// keine App-Neuigkeiten – dort sind auch Gäste unterwegs. Der Hinweis kommt
+// dann beim nächsten Besuch der App selbst.
+const OEFFENTLICH = ['/shop', '/beamer', '/session', '/einladung', '/impressum', '/datenschutz', '/lizenzen', '/konto-loeschen']
+
 export default function WhatsNewModal() {
   const { session, T, lang } = useApp()
   const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const oeffentlich = OEFFENTLICH.some(p => pathname === p || pathname.startsWith(p + '/'))
 
   useEffect(() => {
     if (!session) return
@@ -19,7 +27,7 @@ export default function WhatsNewModal() {
     setOpen(false)
   }
 
-  if (!open) return null
+  if (!open || oeffentlich) return null
 
   const entry = CHANGELOG[0]
 
