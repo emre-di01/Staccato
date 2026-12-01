@@ -233,7 +233,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## Architecture
 
-**Staccato** is a music school management SPA built with React 18 + Vite + Supabase (auth, database, realtime, storage). No CSS framework — all styling is done via inline styles using CSS custom properties. Current version: **2.9.23** (see `package.json` and `src/changelog.js`).
+**Staccato** is a music school management SPA built with React 18 + Vite + Supabase (auth, database, realtime, storage). No CSS framework — all styling is done via inline styles using CSS custom properties. Current version: **2.9.27** (see `package.json` and `src/changelog.js`).
 
 ### Role-based routing
 
@@ -700,6 +700,7 @@ Migration files in `supabase/migrations/` — applied in filename order by `supa
 | `20261128000001_ticket_admin_push_weg.sql` | Trigger meldet über `stunden-erinnerung` (Auftrag `ticket_admin`, `ticketMeldung.ts`) statt `send-push` – `send-push` verlangt ein JWT (verify_jwt), interne Aufrufe ohne JWT nur an Functions mit `verify_jwt = false` |
 | `20261128000002_demo_schule_loeschen_reparieren.sql` | `demo_schule_loeschen` löscht Konten selbst statt über `delete_auth_user` (das lehnt interne Aufrufe ab → Cron `demo-bereinigen` scheiterte bei Demo-Schulen mit Konten); Interessenten vor Räumen, auch Vorstand/Inventar/Ticket-Einstellungen; Konten mit weiteren Schulen werden umgehängt |
 | `20261129000000_geteilte_testkonten.sql` | `geteilte_konten` (RLS ohne Policies): Konten, die viele teilen (Testzugang `schueler@klangwerk.example` für den Play-Test). Trigger auf `auth.users` (Passwort/E-Mail ändern, Löschen), `profiles` (Name, Kontakt, Foto, Erziehungsberechtigte) und `profil_bankdaten` lehnen Änderungen durch das Konto selbst ab. Vor dem Löschen solcher Konten Eintrag entfernen |
+| `20261201000000_ticket_zahlart.sql` | Zahlart bei Reservierungen und Abendkasse: `ticket_zahlungen.methode` auch `karte`/`ueberweisung` (ohne `externe_id`, Erstattung nur erfasst wie bar). `ticket_zahlung_bestaetigen`, `abendkasse_kassieren`, `abendkasse_verkaufen` mit `p_methode DEFAULT 'bar'` (alte Signaturen gelöscht); `meine_kassen_events` liefert `kassiert_bar`. Über einen Anbieter erstattet wird nur `stripe`/`sumup` |
 
 > **Ticketshop:** `VITE_TICKETSHOP` = leer (Admins sehen nichts), `test` (dev) oder `live` (Prod). Functions: `STRIPE_LIVE_ERLAUBT=true` (Prod) erlaubt echte Schlüssel (`rk_live_`); Testschlüssel gehen überall und machen den Shop zur Demo. `ZAHLUNG_SCHLUESSEL`, `OEFFENTLICHE_API_URL`, `STRIPE_LIVE_ERLAUBT` stehen in `config.toml`/`supabase/.env`. Neue Functions und geänderte Secrets kennt der Edge-Container erst nach Neuanlage (`docker restart` reicht nicht). SumUp per OAuth braucht `SUMUP_CLIENT_ID`/`SUMUP_CLIENT_SECRET` (sonst nur API-Schlüssel), Rückadresse `APP_URL/admin/ticketshop/sumup`; `STRIPE_LIVE_ERLAUBT` gilt auch für SumUp. **`supabase secrets set` nie im Projektordner ausführen** – lädt alle Prod-Werte aus `[edge_runtime.secrets]` mit hoch.
 

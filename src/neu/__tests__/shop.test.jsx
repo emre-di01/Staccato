@@ -408,13 +408,13 @@ describe('Veranstaltung und Bestellungen', () => {
   })
   it('Demo zählt nirgends mit', () => {
     const { liste, stand } = bestellungenAuswerten([{ id: 'd', demo: true, herkunft: 'shop', status: 'bezahlt', tickets: [{ id: 't', preis: 15, status: 'demo' }], ticket_zahlungen: [{ id: 'z', methode: 'stripe', betrag: 15, ticket_erstattungen: [] }] }])
-    expect(stand).toEqual({ gueltig: 0, reserviert: 0, eingenommen: 0, erstattet: 0, online: 0 })
+    expect(stand).toEqual({ gueltig: 0, reserviert: 0, eingenommen: 0, erstattet: 0, online: 0, karte: 0, ueberweisung: 0 })
     expect(liste[0]).toMatchObject({ anzahl: 1, betrag: 15, gruppe: 'bezahlt' })
   })
   it('trennt bar und online', () => {
     const b = (id, methode, herkunft) => ({ id, herkunft, status: 'bezahlt', tickets: [{ id, preis: 15, status: 'gueltig' }], ticket_zahlungen: [{ id, methode, betrag: 15, ticket_erstattungen: [] }] })
-    const { liste, stand } = bestellungenAuswerten([b('1', 'bar', 'mitglied'), b('2', 'stripe', 'shop')])
-    expect(stand).toMatchObject({ eingenommen: 15, online: 15 })
-    expect(liste.map(x => x.online)).toEqual([false, true])
+    const { liste, stand } = bestellungenAuswerten([b('1', 'bar', 'mitglied'), b('2', 'stripe', 'shop'), b('3', 'karte', 'mitglied'), b('4', 'ueberweisung', 'abendkasse')])
+    expect(stand).toMatchObject({ eingenommen: 15, online: 15, karte: 15, ueberweisung: 15 })
+    expect(liste.map(x => x.online)).toEqual([false, true, false, false])
   })
 })

@@ -69,7 +69,7 @@ describe('EventTickets', () => {
     expect(rpc).toHaveBeenCalledWith('tickets_reservieren', { p_event_id: 'ev1', p_anzahl: 5, p_betrag: 55.5 })
     expect(text()).toContain('Reserviert!')
     expect(db.invoke).toHaveBeenCalledWith('send-email', { body: { type: 'ticket_reservierung', bestellung_id: 'neu' } })
-    expect(text()).toContain('Bitte 55,50 € bar bezahlen bis Freitag, 4. Dezember.')   // 23:59 → ohne Uhrzeit
+    expect(text()).toContain('Bitte 55,50 € bezahlen bis Freitag, 4. Dezember.')   // 23:59 → ohne Uhrzeit
   })
 
   it('zeigt Fehlergrund des Servers', async () => {
@@ -106,7 +106,7 @@ describe('EventTickets', () => {
   it('zeigt auf der Karte, was noch zu zahlen ist', async () => {
     db.tabellen.ticket_bestellungen = [{ id: 'b', event_id: 'ev1', status: 'reserviert', frist: '2099-12-04T17:00:00Z', tickets: [{ status: 'reserviert', preis: 9 }, { status: 'reserviert', preis: 15 }] }]
     await zeige(<EventTickets ev={ev} />)
-    expect(text()).toContain('Bitte 24 € bar bezahlen bis Freitag, 4. Dezember, 18:00.')
+    expect(text()).toContain('Bitte 24 € bezahlen bis Freitag, 4. Dezember, 18:00.')
     expect(knopf('Meine Tickets')).toBeTruthy()
     expect(knopf('Tickets reservieren')).toBeUndefined()
   })
@@ -157,11 +157,22 @@ describe('TicketBestellungen', () => {
     await zeige(<TicketBestellungen ev={ev} kapazitaet={100} onClose={() => {}} />)
     expect(text()).toContain('2 / 100')
     await act(async () => personKnopf().click())
+    await klick('Bezahlt (23,50 €)')
+    expect(text()).toContain('Wie hat Ayla Test bezahlt?')
     await klick('23,50 € bar erhalten')
-    expect(confirm.mock.calls.at(-1)[0]).toContain('Ayla Test')
-    expect(db.rpc).toHaveBeenCalledWith('ticket_zahlung_bestaetigen', { p_bestellung_id: 'b1', p_betrag: 23.5 })
+    expect(db.rpc).toHaveBeenCalledWith('ticket_zahlung_bestaetigen', { p_bestellung_id: 'b1', p_betrag: 23.5, p_methode: 'bar' })
     expect(db.invoke).toHaveBeenCalledWith('send-email', { body: { type: 'tickets', bestellung_id: 'b1' } })
     expect(toast).toHaveBeenLastCalledWith('Tickets per E-Mail gesendet', 'success')
+  })
+
+  it('nimmt die Zahlung auch mit Karte oder per Überweisung an', async () => {
+    db.tabellen.ticket_bestellungen = [bestellung()]
+    db.rpc = vi.fn(async () => ({ data: { ok: true }, error: null }))
+    await zeige(<TicketBestellungen ev={ev} kapazitaet={100} onClose={() => {}} />)
+    await act(async () => personKnopf().click())
+    await klick('Bezahlt (23,50 €)')
+    await klick('23,50 € mit Karte bezahlt')
+    expect(db.rpc).toHaveBeenCalledWith('ticket_zahlung_bestaetigen', { p_bestellung_id: 'b1', p_betrag: 23.5, p_methode: 'karte' })
   })
 
   it('sendet keine Mail, wenn der Geldeingang abgelehnt wird, und meldet Mailfehler', async () => {
@@ -169,6 +180,7 @@ describe('TicketBestellungen', () => {
     db.rpc = vi.fn(async () => ({ data: { ok: false, grund: 'verfallen' }, error: null }))
     await zeige(<TicketBestellungen ev={ev} kapazitaet={100} onClose={() => {}} />)
     await act(async () => personKnopf().click())
+    await klick('Bezahlt (23,50 €)')
     await klick('23,50 € bar erhalten')
     expect(db.invoke).not.toHaveBeenCalled()
     db.rpc = vi.fn(async () => ({ data: { ok: true }, error: null }))

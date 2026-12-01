@@ -1,7 +1,7 @@
 // Ticketbestellungen einer Veranstaltung: Geldeingang bestätigen, stornieren, Erstattung festhalten (nur Admins)
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, Mail, Undo2, XCircle } from 'lucide-react'
+import { Banknote, CreditCard, Globe, Mail, Undo2, XCircle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { Blatt, Feld, Knopf, Segment, Suchfeld, Gruppe, Trenner, Zeile, Leer, Laden, FehlerText, eingabeStil } from '../../ui'
@@ -11,6 +11,8 @@ import { tagLabel, uhrzeit } from '../zeit'
 import { alleBestellungenLaden, bestellungenAuswerten, betragAus, euro, shopVerwalten, ticketMailSenden } from '../tickets'
 import { Avatar } from './ListeDetail'
 import { emailGueltig } from '../shop/daten'
+
+const ZAHLUNG_TITEL = { bar: 'tk_bar_erhalten', karte: 'tk_zahlung_karte', ueberweisung: 'tk_zahlung_ueberweisung' }
 
 const GRUENDE = ['nicht_stornierbar', 'erstattung', 'auswahl', 'kein_konto', 'kein_mailversand', 'nicht_moeglich', 'mail', 'angaben', 'verboten']
 // Verfallene Reservierungen stehen bei „Storniert“ (in der Zeile als „Verfallen“ gekennzeichnet)
@@ -55,6 +57,8 @@ export default function TicketBestellungen({ ev, kapazitaet, onClose }) {
             <Zeile titel={T('tk_belegt')} untertitel={T('tk_belegt_davon').replace('{bezahlt}', stand.gueltig).replace('{offen}', stand.reserviert)} wert={`${stand.gueltig + stand.reserviert} / ${kapazitaet}`} wertFarbe="var(--text)" />
             <Trenner />
             <Zeile titel={T('tk_bar_eingenommen')} untertitel={stand.erstattet > 0 ? T('tk_davon_erstattet').replace('{betrag}', texte.geld(stand.erstattet)) : null} wert={texte.geld(stand.eingenommen)} wertFarbe="var(--text)" />
+            {stand.karte > 0 && <><Trenner /><Zeile titel={T('tk_karte_eingenommen')} wert={texte.geld(stand.karte)} wertFarbe="var(--text)" /></>}
+            {stand.ueberweisung > 0 && <><Trenner /><Zeile titel={T('tk_ueberweisung_eingenommen')} wert={texte.geld(stand.ueberweisung)} wertFarbe="var(--text)" /></>}
             {stand.online > 0 && <><Trenner /><Zeile titel={T('sh_online_eingenommen')} wert={texte.geld(stand.online)} wertFarbe="var(--text)" /></>}
           </Gruppe>
           <Segment label={T('n_filter')} wert={filter} onChange={setFilter}
@@ -150,10 +154,9 @@ function BestellungBlatt({ b, onClose }) {
     toast(T('tk_mail_gesendet'), 'success')
   }
 
-  async function bezahlt() {
-    const frage = T('tk_geld_frage').replace('{betrag}', texte.geld(b.betrag)).replace('{name}', texte.name(b))
-    if (!await confirm(frage, { confirmLabel: T('tk_geld_ja'), dangerous: false })) return
-    if (await senden('ticket_zahlung_bestaetigen', { p_betrag: b.betrag }, 'tk_geld_bestaetigt') && b.kaeufer) await mailen()
+  // Die Wahl der Zahlart ist zugleich die Bestätigung
+  async function bezahlt(methode) {
+    if (await senden('ticket_zahlung_bestaetigen', { p_betrag: b.betrag, p_methode: methode }, 'tk_geld_bestaetigt') && b.kaeufer) await mailen()
   }
 
   function stornoStarten() {
@@ -224,9 +227,9 @@ function BestellungBlatt({ b, onClose }) {
 
         {!modus && (b.zahlung || b.erstattungen.length > 0) && (
           <Gruppe style={{ margin: 0 }}>
-            {b.zahlung && <Zeile titel={T(b.online ? 'sh_online_erhalten' : 'tk_bar_erhalten')} untertitel={[texte.zeitpunkt(b.zahlung.zeitpunkt), b.zahlung.person?.voller_name].filter(Boolean).join(' · ')} wert={texte.geld(b.zahlung.betrag)} />}
+            {b.zahlung && <Zeile titel={T(b.online ? 'sh_online_erhalten' : ZAHLUNG_TITEL[b.zahlung.methode] ?? 'tk_bar_erhalten')} untertitel={[texte.zeitpunkt(b.zahlung.zeitpunkt), b.zahlung.person?.voller_name].filter(Boolean).join(' · ')} wert={texte.geld(b.zahlung.betrag)} />}
             {b.erstattungen.map(r => (
-              <div key={r.id}><Trenner /><Zeile titel={T(b.online ? 'sh_online_erstattet' : 'tk_bar_erstattet')} untertitel={[texte.zeitpunkt(r.zeitpunkt), r.person?.voller_name].filter(Boolean).join(' · ')} wert={`−${texte.geld(r.betrag)}`} wertFarbe="var(--danger)" /></div>
+              <div key={r.id}><Trenner /><Zeile titel={T(b.online ? 'sh_online_erstattet' : b.zahlung?.methode === 'bar' ? 'tk_bar_erstattet' : 'tk_erstattet')} untertitel={[texte.zeitpunkt(r.zeitpunkt), r.person?.voller_name].filter(Boolean).join(' · ')} wert={`−${texte.geld(r.betrag)}`} wertFarbe="var(--danger)" /></div>
             ))}
           </Gruppe>
         )}
@@ -256,7 +259,13 @@ function BestellungBlatt({ b, onClose }) {
         {!modus && b.herkunft === 'shop' && b.zustand === 'bezahlt' && b.tickets.some(t => ['gueltig', 'demo'].includes(t.status)) && (
           <Knopf voll variante="sekundaer" icon={Mail} disabled={sendet} onClick={() => { setEmail(b.kaeufer_email); setFehler(''); setModus('mail') }}>{T('tk_mail_senden')}</Knopf>
         )}
-        {!modus && !b.online && b.zustand === 'reserviert' && <Knopf voll icon={Banknote} onClick={bezahlt} disabled={sendet}>{T('tk_geld_erhalten').replace('{betrag}', texte.geld(b.betrag))}</Knopf>}
+        {modus === 'zahlung' && <>
+          <div style={{ fontSize: 17, lineHeight: 1.45 }}>{T('tk_zahlart_frage').replace('{name}', texte.name(b))}</div>
+          <Knopf voll icon={Banknote} onClick={() => bezahlt('bar')} disabled={sendet}>{T('tk_geld_erhalten').replace('{betrag}', texte.geld(b.betrag))}</Knopf>
+          <Knopf voll variante="sekundaer" icon={CreditCard} onClick={() => bezahlt('karte')} disabled={sendet}>{T('tk_karte_erhalten').replace('{betrag}', texte.geld(b.betrag))}</Knopf>
+          <Knopf voll variante="sekundaer" icon={Globe} onClick={() => bezahlt('ueberweisung')} disabled={sendet}>{T('tk_ueberweisung_erhalten').replace('{betrag}', texte.geld(b.betrag))}</Knopf>
+        </>}
+        {!modus && !b.online && b.zustand === 'reserviert' && <Knopf voll icon={Banknote} onClick={() => { setFehler(''); setModus('zahlung') }} disabled={sendet}>{T('tk_bezahlt_markieren').replace('{betrag}', texte.geld(b.betrag))}</Knopf>}
         {!modus && b.kaeufer && b.tickets.some(t => t.status === 'gueltig') && <Knopf voll variante="sekundaer" icon={Mail} onClick={mailen} disabled={sendet}>{T('tk_mail_senden')}</Knopf>}
         {!modus && b.erstattbar > 0 && (
           <Knopf voll variante="rahmen" icon={Undo2} disabled={sendet} onClick={() => { setBetrag(texte.eingabe(b.erstattbar)); setFehler(''); setModus('erstattung') }}>{T(b.online ? 'sh_erstatten' : 'tk_erstattung_erfassen')}</Knopf>

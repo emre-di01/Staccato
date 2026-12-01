@@ -4,7 +4,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path TO public, extensions;
-SELECT plan(289);
+SELECT plan(293);
 
 CREATE FUNCTION pg_temp.als(p uuid) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -454,15 +454,19 @@ SELECT is(pg_temp.ak(11, 2, 36, '7f000000-0000-0000-0000-000000000021'), 'ok', '
 SELECT throws_ok($$SELECT pg_temp.ak(11, 1, 18, '7f000000-0000-0000-0000-000000000021')$$, '22023', NULL, 'Vorgang nicht für andere Anzahl');
 SELECT throws_ok($$SELECT pg_temp.ak(11, 2, 36, pg_temp.akb(11)::text)$$, '22023', NULL, 'Vorgang kapert keine fremde Bestellung');
 SELECT is((SELECT abendkasse_kassieren(pg_temp.akb(11), 15)->>'grund'), 'betrag', 'Falscher Betrag');
+SELECT is((SELECT abendkasse_kassieren(pg_temp.akb(11), 16, 'scheck')->>'grund'), 'methode', 'Unbekannte Zahlart');
 SELECT is((SELECT abendkasse_kassieren(pg_temp.akb(11), 16)), '{"ok": true, "anzahl": 2, "eingelassen": true}'::jsonb, 'Reservierung kassiert und eingelassen, zum reservierten Preis');
 SELECT is((SELECT abendkasse_kassieren(pg_temp.akb(11), 16)), '{"ok": true, "anzahl": 2, "eingelassen": true}'::jsonb, 'Wiederholung bleibt ok');
-SELECT is((SELECT abendkasse_kassieren(pg_temp.akb(12), 8)), '{"ok": true, "anzahl": 1, "eingelassen": false}'::jsonb, 'Vor Öffnung: bezahlt, aber nicht eingelassen');
+SELECT is((SELECT abendkasse_kassieren(pg_temp.akb(12), 8, 'karte')), '{"ok": true, "anzahl": 1, "eingelassen": false}'::jsonb, 'Vor Öffnung: mit Karte bezahlt, aber nicht eingelassen');
 SELECT is((SELECT v->>'kassiert' FROM jsonb_array_elements(meine_kassen_events()) v WHERE v->>'titel' = 'Abendkasse'), '52.00', 'Eigener Kassenstand');
+SELECT is((SELECT v->>'kassiert_bar' FROM jsonb_array_elements(meine_kassen_events()) v WHERE v->>'titel' = 'Abendkasse'), '52.00', 'Davon bar');
+SELECT is((SELECT v->>'kassiert_bar' FROM jsonb_array_elements(meine_kassen_events()) v WHERE v->>'titel' = 'Morgen'), '0', 'Karte zählt nicht als bar');
 SELECT throws_ok($$SELECT tickets_stornieren('7f000000-0000-0000-0000-000000000021', ARRAY[gen_random_uuid()], 0)$$, '42501', NULL, 'Kasse storniert nicht');
 RESET ROLE;
 SELECT is((SELECT count(*) FROM ticket_zahlungen WHERE bestellung_id IN ('7f000000-0000-0000-0000-000000000021', pg_temp.akb(11))), 2::bigint, 'Je Vorgang genau eine Zahlung');
 SELECT is((SELECT array_agg(DISTINCT status || an_kasse) FROM tickets WHERE event_id = '73000000-0000-0000-0000-000000000011'), ARRAY['eingeloesttrue'], 'Alle an der Kasse eingelassen');
 SELECT is((SELECT status || an_kasse FROM tickets WHERE event_id = '73000000-0000-0000-0000-000000000012'), 'gueltigfalse', 'Ticket für morgen gültig mit QR');
+SELECT is((SELECT methode || coalesce(externe_id, '-') FROM ticket_zahlungen WHERE bestellung_id = pg_temp.akb(12)), 'karte-', 'Kartenzahlung ohne externe Kennung gespeichert');
 
 -- vertippt: Admin storniert Kassenverkauf
 SELECT pg_temp.als('7a000000-0000-0000-0000-000000000000');

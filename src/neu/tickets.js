@@ -166,7 +166,7 @@ const summeCent = (liste, feld) => liste.reduce((s, x) => s + cent(x[feld]), 0)
 // Ergänzt je Bestellung: zustand (reserviert | bezahlt | storniert | verfallen, abgelaufene Frist = verfallen),
 // gruppe (Filter), anzahl und betrag, Zahlung, Erstattungen, noch erstattbarer Betrag. Dazu der Gesamtstand.
 export function bestellungenAuswerten(bestellungen, jetzt = Date.now()) {
-  const stand = { gueltig: 0, reserviert: 0, eingenommen: 0, erstattet: 0, online: 0 }
+  const stand = { gueltig: 0, reserviert: 0, eingenommen: 0, erstattet: 0, online: 0, karte: 0, ueberweisung: 0 }
   const liste = (bestellungen ?? []).map(b => {
     const zustand = b.status === 'reserviert' && new Date(b.frist) <= jetzt ? 'verfallen' : b.status
     const laufend = zustand === 'reserviert' || zustand === 'bezahlt'
@@ -181,6 +181,7 @@ export function bestellungenAuswerten(bestellungen, jetzt = Date.now()) {
       if (zustand === 'reserviert') stand.reserviert += aktiv.length
       if (zustand === 'bezahlt') stand.gueltig += aktiv.length
       if (online) stand.online += cent(zahlung.betrag) - erstattetCent
+      else if (['karte', 'ueberweisung'].includes(zahlung?.methode)) stand[zahlung.methode] += cent(zahlung.betrag) - erstattetCent
       else {
         stand.eingenommen += zahlung ? cent(zahlung.betrag) : 0
         stand.erstattet += erstattetCent
@@ -193,8 +194,8 @@ export function bestellungenAuswerten(bestellungen, jetzt = Date.now()) {
       erstattbar: zahlung && !b.auto_erstatten ? Math.max(Math.min(storniertCent, cent(zahlung.betrag) - summeCent(b.tickets.filter(t => ['gueltig', 'eingeloest', 'demo'].includes(t.status)), 'preis')) - erstattetCent - summeCent(offeneErstattungen, 'betrag'), 0) / 100 : 0,
     }
   })
-  // Eingenommen = bar in der Kasse verblieben; online = über Stripe/SumUp, abzüglich Erstattungen
-  return { liste, stand: { ...stand, eingenommen: (stand.eingenommen - stand.erstattet) / 100, erstattet: stand.erstattet / 100, online: stand.online / 100 } }
+  // Eingenommen = bar in der Kasse verblieben; online = über Stripe/SumUp; karte/ueberweisung = selbst angenommen; jeweils abzüglich Erstattungen
+  return { liste, stand: { ...stand, eingenommen: (stand.eingenommen - stand.erstattet) / 100, erstattet: stand.erstattet / 100, online: stand.online / 100, karte: stand.karte / 100, ueberweisung: stand.ueberweisung / 100 } }
 }
 
 // ─── Eigene Tickets mit QR-Code ───────────────────────────────

@@ -54,6 +54,14 @@ describe('Kasse', () => {
     expect(text()).toContain('Zusammen 18 €')
   })
 
+  it('verkauft auch mit Karte', async () => {
+    antworten({ meine_kassen_events: [{ ...ev, kassiert_bar: 300 }], abendkasse_verkaufen: { ok: true, anzahl: 1 } })
+    await zeige(<Kasse />)
+    expect(text()).toContain('Von dir kassiert: 340 € · davon bar: 300 €')
+    await klick('18 € mit Karte bezahlt')
+    expect(aufrufe('abendkasse_verkaufen')[0]).toMatchObject({ p_anzahl: 1, p_betrag: 18, p_methode: 'karte' })
+  })
+
   it('wiederholt nach Netzfehler denselben Vorgang mit derselben Anzahl', async () => {
     let offline = true
     sb.rpc.mockImplementation(async name => {
@@ -67,6 +75,7 @@ describe('Kasse', () => {
     expect(text()).toContain('es wird nichts doppelt gebucht')
     expect(knopf('Mehr Tickets').disabled).toBe(true)
     expect(knopf('Abbrechen und neu beginnen')).toBeUndefined()
+    expect(knopf('18 € mit Karte bezahlt').disabled).toBe(true)   // nur dieselbe Zahlart wiederholen
     offline = false
     await klick('18 € bar erhalten')
     const ids = aufrufe('abendkasse_verkaufen').map(w => w.p_vorgang)
@@ -83,7 +92,7 @@ describe('Kasse', () => {
     expect(text()).toContain('Murat Y.')
     await act(async () => [...document.querySelectorAll('button')].find(b => b.textContent.includes('Ayla Test')).click())
     await klick('24 € bar erhalten')
-    expect(aufrufe('abendkasse_kassieren')).toEqual([{ p_bestellung_id: 'b1', p_betrag: 24 }])
+    expect(aufrufe('abendkasse_kassieren')).toEqual([{ p_bestellung_id: 'b1', p_betrag: 24, p_methode: 'bar' }])
     expect(sb.invoke).not.toHaveBeenCalled()              // geht direkt rein, braucht kein Ticket
     expect(text()).toContain('2 Personen einlassen')
   })

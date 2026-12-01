@@ -1,9 +1,21 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.26'
+export const CURRENT_VERSION = '2.9.27'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.27',
+    date: '2026-12-01',
+    features: [
+      {
+        icon: '💳',
+        de: 'Reservierte Tickets und die Abendkasse: Zahlung jetzt auch mit Karte oder per Überweisung/online erfassen, nicht nur bar',
+        en: 'Reserved tickets and the box office: record payments by card or bank transfer/online, not only cash',
+        tr: 'Ayırtılan biletler ve gişe: ödemeler artık sadece nakit değil, kartla veya havale/internetten de kaydedilebiliyor',
+      },
+    ],
+  },
   {
     version: '2.9.26',
     date: '2026-11-28',

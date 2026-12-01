@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, CircleCheck, Minus, Plus, Ticket, UserSearch } from 'lucide-react'
+import { Banknote, CircleCheck, CreditCard, Globe, Minus, Plus, Ticket, UserSearch } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { Seite, Segment, Suchfeld, Gruppe, Trenner, Zeile, Knopf, Leer, Laden, Blatt, FehlerText } from '../../ui'
@@ -53,7 +53,12 @@ function KasseEvent({ ev, zurueck }) {
           : ev.offen ? <NeuVerkaufen ev={ev} onFertig={fertig} />
           : <p role="status" style={{ margin: '8px 20px', fontSize: 18, fontWeight: 600 }}>{T('ka_offen_ab').replace('{zeit}', tagAusgeschrieben(ev.ab, ev.zeitzone, lang))}</p>}
       </div>
-      {ev.kassiert > 0 && <div style={{ margin: '28px 20px 0', textAlign: 'center', fontSize: 16, color: 'var(--text-2)' }}>{T('ka_kassiert').replace('{betrag}', geldKurz(ev.kassiert, lang))}</div>}
+      {ev.kassiert > 0 && (
+        <div style={{ margin: '28px 20px 0', textAlign: 'center', fontSize: 16, color: 'var(--text-2)' }}>
+          {T('ka_kassiert').replace('{betrag}', geldKurz(ev.kassiert, lang))}
+          {ev.kassiert_bar != null && ev.kassiert_bar !== ev.kassiert && ` · ${T('ka_kassiert_bar').replace('{betrag}', geldKurz(ev.kassiert_bar, lang))}`}
+        </div>
+      )}
     </Seite>
   )
 }
@@ -84,16 +89,19 @@ function NeuVerkaufen({ ev, onFertig }) {
   // bleibt bei Wiederholung nach Netzfehler gleich, damit nichts doppelt verkauft wird
   const [vorgang, setVorgang] = useState(() => crypto.randomUUID())
   const [unklar, setUnklar] = useState(false)      // Netzfehler: Anzahl erst nach Klärung änderbar
+  const [methode, setMethode] = useState(null)     // nach einem Netzfehler nur dieselbe Zahlart wiederholen
+  const gesperrt = m => sendet || (netz && methode !== m)
   const max = Math.min(ev.frei, 50)
   const anzahl = unklar ? gewaehlt : Math.max(1, Math.min(gewaehlt, max))
   const betrag = Math.round(ev.preis * 100) * anzahl / 100
 
   if (max < 1 && !unklar) return <p role="status" style={{ margin: '8px 20px', fontSize: 21, fontWeight: 700, textAlign: 'center' }}>{T('tk_grund_ausverkauft')}</p>
 
-  async function verkaufen() {
+  async function verkaufen(m) {
+    setMethode(m)
     setGewaehlt(anzahl)
     setUnklar(true)
-    const r = await ausfuehren('abendkasse_verkaufen', { p_event_id: ev.id, p_anzahl: anzahl, p_betrag: betrag, p_vorgang: vorgang })
+    const r = await ausfuehren('abendkasse_verkaufen', { p_event_id: ev.id, p_anzahl: anzahl, p_betrag: betrag, p_vorgang: vorgang, p_methode: m })
     if (r) { setUnklar(false); setVorgang(crypto.randomUUID()); setGewaehlt(1); onFertig({ anzahl: r.anzahl, eingelassen: true }) }
   }
   function aendern(n) {
@@ -115,7 +123,8 @@ function NeuVerkaufen({ ev, onFertig }) {
       </div>
       <div style={{ fontSize: 28, fontWeight: 800 }}>{T('tk_zusammen').replace('{betrag}', geldKurz(betrag, lang))}</div>
       {fehler && <div role="alert"><FehlerText>{fehler}</FehlerText></div>}
-      <Knopf voll icon={Banknote} onClick={verkaufen} disabled={sendet} style={{ height: 64, fontSize: 20 }}>{T(betrag > 0 ? 'tk_geld_erhalten' : 'ka_einlassen').replace('{betrag}', geldKurz(betrag, lang))}</Knopf>
+      <Knopf voll icon={Banknote} onClick={() => verkaufen('bar')} disabled={gesperrt('bar')} style={{ height: 64, fontSize: 20 }}>{T(betrag > 0 ? 'tk_geld_erhalten' : 'ka_einlassen').replace('{betrag}', geldKurz(betrag, lang))}</Knopf>
+      {betrag > 0 && <Knopf voll variante="sekundaer" icon={CreditCard} onClick={() => verkaufen('karte')} disabled={gesperrt('karte')} style={{ height: 64, fontSize: 20 }}>{T('tk_karte_erhalten').replace('{betrag}', geldKurz(betrag, lang))}</Knopf>}
       {/* Nach einem Netzfehler ist offen, ob gebucht wurde: dann nur derselbe Vorgang nochmal */}
       {unklar && !sendet && fehler && !netz && <Knopf voll variante="rahmen" onClick={neuBeginnen}>{T('ka_neu_beginnen')}</Knopf>}
     </div>
@@ -163,9 +172,12 @@ function Reserviert({ ev, onFertig }) {
 
 function KassierenBlatt({ r, offen, onClose, onFertig }) {
   const { T, lang, toast } = useApp()
-  const { sendet, fehler, ausfuehren } = useKassenAktion()
-  async function kassieren() {
-    const x = await ausfuehren('abendkasse_kassieren', { p_bestellung_id: r.id, p_betrag: r.betrag })
+  const { sendet, fehler, netz, ausfuehren } = useKassenAktion()
+  const [methode, setMethode] = useState(null)   // nach einem Netzfehler nur dieselbe Zahlart wiederholen
+  const gesperrt = m => sendet || (netz && methode !== m)
+  async function kassieren(m) {
+    setMethode(m)
+    const x = await ausfuehren('abendkasse_kassieren', { p_bestellung_id: r.id, p_betrag: r.betrag, p_methode: m })
     if (!x) return
     onFertig(x)
     // Vor der Öffnung bekommt die Person ihr Ticket; an der offenen Kasse geht sie direkt rein
@@ -178,7 +190,9 @@ function KassierenBlatt({ r, offen, onClose, onFertig }) {
         <div style={{ fontSize: 40, fontWeight: 800 }}>{geldKurz(r.betrag, lang)}</div>
         {!offen && <div style={{ fontSize: 16, color: 'var(--text-2)' }}>{T('ka_vorher_hinweis')}</div>}
         {fehler && <div role="alert"><FehlerText>{fehler}</FehlerText></div>}
-        <Knopf voll icon={Banknote} onClick={kassieren} disabled={sendet} style={{ height: 64, fontSize: 20 }}>{T('tk_geld_erhalten').replace('{betrag}', geldKurz(r.betrag, lang))}</Knopf>
+        <Knopf voll icon={Banknote} onClick={() => kassieren('bar')} disabled={gesperrt('bar')} style={{ height: 64, fontSize: 20 }}>{T('tk_geld_erhalten').replace('{betrag}', geldKurz(r.betrag, lang))}</Knopf>
+        <Knopf voll variante="sekundaer" icon={CreditCard} onClick={() => kassieren('karte')} disabled={gesperrt('karte')} style={{ height: 64, fontSize: 20 }}>{T('tk_karte_erhalten').replace('{betrag}', geldKurz(r.betrag, lang))}</Knopf>
+        <Knopf voll variante="sekundaer" icon={Globe} onClick={() => kassieren('ueberweisung')} disabled={gesperrt('ueberweisung')} style={{ height: 64, fontSize: 20 }}>{T('tk_ueberweisung_erhalten').replace('{betrag}', geldKurz(r.betrag, lang))}</Knopf>
       </div>
     </Blatt>
   )
