@@ -175,6 +175,30 @@ describe('TicketBestellungen', () => {
     expect(db.rpc).toHaveBeenCalledWith('ticket_zahlung_bestaetigen', { p_bestellung_id: 'b1', p_betrag: 23.5, p_methode: 'karte' })
   })
 
+  it('ändert die Zahlart einer bar erfassten Zahlung nachträglich', async () => {
+    db.tabellen.ticket_bestellungen = [bestellung({ status: 'bezahlt', frist: null, tickets: [{ id: 't1', preis: 8.5, verguenstigt: true, status: 'gueltig' }, { id: 't2', preis: 15, verguenstigt: false, status: 'gueltig' }],
+      ticket_zahlungen: [{ id: 'z', methode: 'bar', betrag: 23.5, zeitpunkt: '2099-11-21T10:00:00Z', person: { voller_name: 'Admin' }, ticket_erstattungen: [] }] })]
+    db.rpc = vi.fn(async () => ({ data: { ok: true }, error: null }))
+    await zeige(<TicketBestellungen ev={ev} kapazitaet={100} onClose={() => {}} />)
+    await klick('Bezahlt (1)')
+    await act(async () => personKnopf().click())
+    await klick('Zahlart ändern')
+    expect(text()).toContain('Wie hat Ayla Test tatsächlich bezahlt?')
+    expect(knopf('Bar erhalten')).toBeUndefined()
+    await klick('Mit Karte bezahlt')
+    expect(db.rpc).toHaveBeenCalledWith('ticket_zahlart_aendern', { p_bestellung_id: 'b1', p_methode: 'karte' })
+    expect(toast).toHaveBeenLastCalledWith('Zahlart geändert', 'success')
+  })
+
+  it('bietet bei Online-Zahlungen keine Änderung der Zahlart an', async () => {
+    db.tabellen.ticket_bestellungen = [bestellung({ herkunft: 'shop', status: 'bezahlt', frist: null, tickets: [{ id: 't1', preis: 8.5, verguenstigt: true, status: 'gueltig' }],
+      ticket_zahlungen: [{ id: 'z', methode: 'stripe', betrag: 8.5, zeitpunkt: '2099-11-21T10:00:00Z', ticket_erstattungen: [] }] })]
+    await zeige(<TicketBestellungen ev={ev} kapazitaet={100} onClose={() => {}} />)
+    await klick('Bezahlt (1)')
+    await act(async () => personKnopf().click())
+    expect(knopf('Zahlart ändern')).toBeUndefined()
+  })
+
   it('sendet keine Mail, wenn der Geldeingang abgelehnt wird, und meldet Mailfehler', async () => {
     db.tabellen.ticket_bestellungen = [bestellung()]
     db.rpc = vi.fn(async () => ({ data: { ok: false, grund: 'verfallen' }, error: null }))

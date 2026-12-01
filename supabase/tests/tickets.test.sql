@@ -4,7 +4,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path TO public, extensions;
-SELECT plan(293);
+SELECT plan(299);
 
 CREATE FUNCTION pg_temp.als(p uuid) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -462,6 +462,7 @@ SELECT is((SELECT v->>'kassiert' FROM jsonb_array_elements(meine_kassen_events()
 SELECT is((SELECT v->>'kassiert_bar' FROM jsonb_array_elements(meine_kassen_events()) v WHERE v->>'titel' = 'Abendkasse'), '52.00', 'Davon bar');
 SELECT is((SELECT v->>'kassiert_bar' FROM jsonb_array_elements(meine_kassen_events()) v WHERE v->>'titel' = 'Morgen'), '0', 'Karte zählt nicht als bar');
 SELECT throws_ok($$SELECT tickets_stornieren('7f000000-0000-0000-0000-000000000021', ARRAY[gen_random_uuid()], 0)$$, '42501', NULL, 'Kasse storniert nicht');
+SELECT throws_ok($$SELECT ticket_zahlart_aendern(pg_temp.akb(12), 'bar')$$, '42501', NULL, 'Kasse ändert keine Zahlart');
 RESET ROLE;
 SELECT is((SELECT count(*) FROM ticket_zahlungen WHERE bestellung_id IN ('7f000000-0000-0000-0000-000000000021', pg_temp.akb(11))), 2::bigint, 'Je Vorgang genau eine Zahlung');
 SELECT is((SELECT array_agg(DISTINCT status || an_kasse) FROM tickets WHERE event_id = '73000000-0000-0000-0000-000000000011'), ARRAY['eingeloesttrue'], 'Alle an der Kasse eingelassen');
@@ -473,6 +474,13 @@ SELECT pg_temp.als('7a000000-0000-0000-0000-000000000000');
 SELECT is((SELECT coalesce(r->>'grund', 'ok') FROM tickets_stornieren('7f000000-0000-0000-0000-000000000021', (SELECT array_agg(id) FROM (SELECT id FROM tickets WHERE bestellung_id = '7f000000-0000-0000-0000-000000000021' LIMIT 1) q), 18) r), 'ok', 'Admin storniert Kassenticket mit Erstattung');
 SELECT is(pg_temp.ak(11, 2, 36), 'ok', 'Stornierter und freier Platz wieder verkaufbar');
 SELECT is(pg_temp.ak(11, 1, 18), 'zu_wenig_frei', 'Danach voll');
+SELECT is((SELECT ticket_zahlart_aendern(pg_temp.akb(12), 'scheck')->>'grund'), 'methode', 'Zahlart ändern: unbekannte Zahlart');
+SELECT is((SELECT ticket_zahlart_aendern(pg_temp.akb(12), 'bar')->>'ok'), 'true', 'Admin korrigiert Karte zu bar');
+SELECT is((SELECT ticket_zahlart_aendern(pg_temp.akb(12), 'ueberweisung')->>'ok'), 'true', 'und weiter zu Überweisung');
+RESET ROLE;
+SELECT is((SELECT methode || '/' || methode_urspruenglich || '/' || (methode_geaendert_von = '7a000000-0000-0000-0000-000000000000') || '/' || betrag FROM ticket_zahlungen WHERE bestellung_id = pg_temp.akb(12)), 'ueberweisung/karte/true/8.00', 'Ursprüngliche Zahlart und Bearbeiter festgehalten, Betrag unverändert');
+SELECT pg_temp.als('7a000000-0000-0000-0000-000000000000');
+SELECT is((SELECT ticket_zahlart_aendern(b.id, 'bar')->>'grund' FROM ticket_bestellungen b WHERE b.status = 'reserviert' AND NOT EXISTS (SELECT 1 FROM ticket_zahlungen z WHERE z.bestellung_id = b.id) AND ist_admin_von_bestellung(b.id) LIMIT 1), 'keine_zahlung', 'Ohne Zahlung nichts zu ändern');
 RESET ROLE;
 
 -- ── Einlass per Namen (Event 13 in 2 h: 7c hat 3 bezahlte; Event 12 morgen: 1 bezahltes) ──

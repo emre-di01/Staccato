@@ -1,9 +1,21 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.27'
+export const CURRENT_VERSION = '2.9.28'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.28',
+    date: '2026-12-01',
+    features: [
+      {
+        icon: '✏️',
+        de: 'Ticketbestellungen: Bei schon erfassten Zahlungen lässt sich die Zahlart nachträglich ändern, z. B. von bar auf Karte',
+        en: 'Ticket orders: the payment method of recorded payments can now be changed afterwards, e.g. from cash to card',
+        tr: 'Bilet siparişleri: kaydedilmiş ödemelerin ödeme şekli sonradan değiştirilebiliyor, örn. nakitten karta',
+      },
+    ],
+  },
   {
     version: '2.9.27',
     date: '2026-12-01',

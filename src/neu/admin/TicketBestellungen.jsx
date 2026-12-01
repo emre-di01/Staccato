@@ -1,7 +1,7 @@
 // Ticketbestellungen einer Veranstaltung: Geldeingang bestätigen, stornieren, Erstattung festhalten (nur Admins)
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, CreditCard, Globe, Mail, Undo2, XCircle } from 'lucide-react'
+import { Banknote, CreditCard, Globe, Mail, Pencil, Undo2, XCircle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { Blatt, Feld, Knopf, Segment, Suchfeld, Gruppe, Trenner, Zeile, Leer, Laden, FehlerText, eingabeStil } from '../../ui'
@@ -13,6 +13,7 @@ import { Avatar } from './ListeDetail'
 import { emailGueltig } from '../shop/daten'
 
 const ZAHLUNG_TITEL = { bar: 'tk_bar_erhalten', karte: 'tk_zahlung_karte', ueberweisung: 'tk_zahlung_ueberweisung' }
+const ZAHLUNG_ICON = { bar: Banknote, karte: CreditCard, ueberweisung: Globe }
 
 const GRUENDE = ['nicht_stornierbar', 'erstattung', 'auswahl', 'kein_konto', 'kein_mailversand', 'nicht_moeglich', 'mail', 'angaben', 'verboten']
 // Verfallene Reservierungen stehen bei „Storniert“ (in der Zeile als „Verfallen“ gekennzeichnet)
@@ -154,6 +155,11 @@ function BestellungBlatt({ b, onClose }) {
     toast(T('tk_mail_gesendet'), 'success')
   }
 
+  // Nachträglich korrigieren, z. B. als bar erfasst, aber mit Karte bezahlt
+  async function zahlartAendern(methode) {
+    await senden('ticket_zahlart_aendern', { p_methode: methode }, 'tk_zahlart_geaendert')
+  }
+
   // Die Wahl der Zahlart ist zugleich die Bestätigung
   async function bezahlt(methode) {
     if (await senden('ticket_zahlung_bestaetigen', { p_betrag: b.betrag, p_methode: methode }, 'tk_geld_bestaetigt') && b.kaeufer) await mailen()
@@ -227,7 +233,7 @@ function BestellungBlatt({ b, onClose }) {
 
         {!modus && (b.zahlung || b.erstattungen.length > 0) && (
           <Gruppe style={{ margin: 0 }}>
-            {b.zahlung && <Zeile titel={T(b.online ? 'sh_online_erhalten' : ZAHLUNG_TITEL[b.zahlung.methode] ?? 'tk_bar_erhalten')} untertitel={[texte.zeitpunkt(b.zahlung.zeitpunkt), b.zahlung.person?.voller_name].filter(Boolean).join(' · ')} wert={texte.geld(b.zahlung.betrag)} />}
+            {b.zahlung && <Zeile titel={T(b.online ? 'sh_online_erhalten' : ZAHLUNG_TITEL[b.zahlung.methode] ?? 'tk_bar_erhalten')} untertitel={[texte.zeitpunkt(b.zahlung.zeitpunkt), b.zahlung.person?.voller_name, b.zahlung.methode_geaendert_am && T('tk_zahlart_korrigiert')].filter(Boolean).join(' · ')} wert={texte.geld(b.zahlung.betrag)} />}
             {b.erstattungen.map(r => (
               <div key={r.id}><Trenner /><Zeile titel={T(b.online ? 'sh_online_erstattet' : b.zahlung?.methode === 'bar' ? 'tk_bar_erstattet' : 'tk_erstattet')} untertitel={[texte.zeitpunkt(r.zeitpunkt), r.person?.voller_name].filter(Boolean).join(' · ')} wert={`−${texte.geld(r.betrag)}`} wertFarbe="var(--danger)" /></div>
             ))}
@@ -266,6 +272,13 @@ function BestellungBlatt({ b, onClose }) {
           <Knopf voll variante="sekundaer" icon={Globe} onClick={() => bezahlt('ueberweisung')} disabled={sendet}>{T('tk_ueberweisung_erhalten').replace('{betrag}', texte.geld(b.betrag))}</Knopf>
         </>}
         {!modus && !b.online && b.zustand === 'reserviert' && <Knopf voll icon={Banknote} onClick={() => { setFehler(''); setModus('zahlung') }} disabled={sendet}>{T('tk_bezahlt_markieren').replace('{betrag}', texte.geld(b.betrag))}</Knopf>}
+        {modus === 'zahlart' && <>
+          <div style={{ fontSize: 17, lineHeight: 1.45 }}>{T('tk_zahlart_aendern_frage').replace('{name}', texte.name(b))}</div>
+          {Object.keys(ZAHLUNG_TITEL).filter(m => m !== b.zahlung?.methode).map(m => (
+            <Knopf key={m} voll variante="sekundaer" icon={ZAHLUNG_ICON[m]} onClick={() => zahlartAendern(m)} disabled={sendet}>{T(ZAHLUNG_TITEL[m])}</Knopf>
+          ))}
+        </>}
+        {!modus && !b.online && ZAHLUNG_TITEL[b.zahlung?.methode] && <Knopf voll variante="rahmen" icon={Pencil} onClick={() => { setFehler(''); setModus('zahlart') }} disabled={sendet}>{T('tk_zahlart_aendern')}</Knopf>}
         {!modus && b.kaeufer && b.tickets.some(t => t.status === 'gueltig') && <Knopf voll variante="sekundaer" icon={Mail} onClick={mailen} disabled={sendet}>{T('tk_mail_senden')}</Knopf>}
         {!modus && b.erstattbar > 0 && (
           <Knopf voll variante="rahmen" icon={Undo2} disabled={sendet} onClick={() => { setBetrag(texte.eingabe(b.erstattbar)); setFehler(''); setModus('erstattung') }}>{T(b.online ? 'sh_erstatten' : 'tk_erstattung_erfassen')}</Knopf>
