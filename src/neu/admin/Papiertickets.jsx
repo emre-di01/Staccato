@@ -14,7 +14,8 @@ import { bestellungenAuswerten, euro, useTicketEinstellungen, eventEnde } from '
 import { papierNr } from '../papier'
 import { useBestellungen, BestellungBlatt } from './TicketBestellungen'
 
-const FILTER = ['frei', 'verkauft', 'gesperrt']
+// Ungültig = gesperrt (unverkauft) oder verkauft und danach storniert
+const FILTER = ['frei', 'verkauft', 'ungueltig']
 const ZAHLART = { bar: 'pt_bar', karte: 'pt_karte', ueberweisung: 'pt_ueberweisung' }
 
 export function usePapier(eventId) {
@@ -36,8 +37,12 @@ export function papierAuswerten(papier, bestellungen) {
   const { liste } = bestellungenAuswerten(bestellungen)
   const zuTicket = new Map(liste.flatMap(b => b.tickets.map(t => [t.id, { b, t }])))
   // Gelöschte zählen nirgends mit (ihre Nummern bleiben trotzdem belegt)
-  const zeilen = (papier ?? []).filter(p => p.status !== 'geloescht').map(p => ({ ...p, ...(p.ticket_id ? zuTicket.get(p.ticket_id) : null) }))
-  const verkauft = zeilen.filter(p => p.status === 'verkauft' && p.t && !['storniert', 'verfallen'].includes(p.t.status))
+  const zeilen = (papier ?? []).filter(p => p.status !== 'geloescht').map(p => {
+    const x = { ...p, ...(p.ticket_id ? zuTicket.get(p.ticket_id) : null) }
+    const storniert = x.status === 'verkauft' && ['storniert', 'verfallen'].includes(x.t?.status)
+    return { ...x, storniert, gruppe: x.status === 'gesperrt' || storniert ? 'ungueltig' : x.status }
+  })
+  const verkauft = zeilen.filter(p => p.gruppe === 'verkauft' && p.t)
   return {
     zeilen,
     stand: {
@@ -48,6 +53,7 @@ export function papierAuswerten(papier, bestellungen) {
       betrag: verkauft.reduce((s, p) => s + Math.round(p.t.preis * 100), 0) / 100,
       frei: zeilen.filter(p => p.status === 'frei').length,
       gesperrt: zeilen.filter(p => p.status === 'gesperrt').length,
+      storniert: zeilen.filter(p => p.storniert).length,
     },
   }
 }
@@ -145,7 +151,7 @@ export default function Papiertickets({ ev, onClose }) {
     </Blatt>
   )
 
-  const sichtbar = zeilen.filter(p => p.status === filter).sort((a, b) => filter === 'verkauft' ? b.nummer - a.nummer : a.nummer - b.nummer)
+  const sichtbar = zeilen.filter(p => p.gruppe === filter).sort((a, b) => filter === 'verkauft' ? b.nummer - a.nummer : a.nummer - b.nummer)
   return (
     <Blatt titel={T('pt_titel')} onClose={onClose}>
       {isLoading || laedtB ? <Laden hoehe={240} /> : isError ? <FehlerText>{T('tk_laden_fehler')}</FehlerText> : (
@@ -160,6 +166,7 @@ export default function Papiertickets({ ev, onClose }) {
               <Trenner />
               <Zeile titel={T('pt_noch_frei')} wert={String(stand.frei)} wertFarbe="var(--text)" chevron={false} />
               {stand.gesperrt > 0 && <><Trenner /><Zeile titel={T('pt_gesperrt')} wert={String(stand.gesperrt)} wertFarbe="var(--text)" chevron={false} /></>}
+              {stand.storniert > 0 && <><Trenner /><Zeile titel={T('pt_ticket_storniert')} wert={String(stand.storniert)} wertFarbe="var(--text)" chevron={false} /></>}
             </Gruppe>
           )}
 
@@ -184,12 +191,12 @@ export default function Papiertickets({ ev, onClose }) {
 
           {zeilen.length > 0 && !drucken && <>
             <Segment label={T('n_filter')} wert={filter} onChange={setFilter}
-              optionen={FILTER.map(f => [f, `${T(`pt_filter_${f}`)} (${zeilen.filter(p => p.status === f).length})`])} />
+              optionen={FILTER.map(f => [f, `${T(`pt_filter_${f}`)} (${zeilen.filter(p => p.gruppe === f).length})`])} />
             {filter === 'frei' && stand.frei > 0 && <>
               <Knopf voll variante="sekundaer" icon={Printer} onClick={() => pdf(sichtbar)} disabled={sendet}>{T('pt_freie_drucken').replace('{n}', stand.frei)}</Knopf>
               <Knopf voll variante="rahmen" icon={Trash2} onClick={() => loeschen(sichtbar)} disabled={sendet}>{T('pt_freie_loeschen').replace('{n}', stand.frei)}</Knopf>
             </>}
-            {filter === 'gesperrt' && stand.gesperrt > 0 && <Knopf voll variante="rahmen" icon={Trash2} onClick={() => loeschen(sichtbar)} disabled={sendet}>{T('pt_gesperrte_loeschen').replace('{n}', stand.gesperrt)}</Knopf>}
+            {filter === 'ungueltig' && stand.gesperrt > 0 && <Knopf voll variante="rahmen" icon={Trash2} onClick={() => loeschen(sichtbar.filter(p => p.status === 'gesperrt'))} disabled={sendet}>{T('pt_gesperrte_loeschen').replace('{n}', stand.gesperrt)}</Knopf>}
             {sichtbar.length === 0 ? <Leer text={T('pt_keine')} /> : (
               <Gruppe style={{ margin: 0 }}>
                 {sichtbar.map((p, i) => (
@@ -203,7 +210,7 @@ export default function Papiertickets({ ev, onClose }) {
                         p.b.zahlung?.person?.voller_name,
                         p.b.kaeufer_name,
                         ['storniert', 'eingeloest'].includes(p.t.status) ? T(`pt_ticket_${p.t.status}`) : null,
-                      ].filter(Boolean).join(' · ') : [T(p.verguenstigt ? 'pt_ermaessigt' : 'pt_normal'), p.status === 'gesperrt' ? zeit(p.gesperrt_am) : null].filter(Boolean).join(' · ')}
+                      ].filter(Boolean).join(' · ') : [T(p.verguenstigt ? 'pt_ermaessigt' : 'pt_normal'), p.status === 'gesperrt' ? `${T('pt_gesperrt')} ${zeit(p.gesperrt_am)}` : null].filter(Boolean).join(' · ')}
                       wert={euro(p.status === 'verkauft' && p.t ? p.t.preis : p.preis, lang)}
                       wertFarbe={p.t?.status === 'storniert' ? 'var(--danger)' : 'var(--text)'} />
                   </div>

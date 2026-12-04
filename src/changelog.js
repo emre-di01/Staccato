@@ -1,9 +1,21 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.32'
+export const CURRENT_VERSION = '2.9.33'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.33',
+    date: '2026-12-04',
+    features: [
+      {
+        icon: '🎟️',
+        de: 'Papiertickets: Stornierte stehen nicht mehr unter „Verkauft“, sondern zusammen mit gesperrten unter „Ungültig“',
+        en: 'Paper tickets: cancelled tickets no longer appear under “Sold” but under “Invalid” together with blocked ones',
+        tr: 'Kağıt biletler: iptal edilenler artık „Satıldı“ altında değil, engellenenlerle birlikte „Geçersiz“ altında',
+      },
+    ],
+  },
   {
     version: '2.9.32',
     date: '2026-12-04',

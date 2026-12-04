@@ -12,6 +12,7 @@ const sb = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: sb.rpc, from: () => ({}), functions: { invoke: async () => ({ error: null }) } } }))
 vi.mock('../../context/AppContext', () => ({ useApp: () => ({ T: k => t('de', k), lang: 'de', zeitzone: 'Europe/Berlin', profil: { id: 'ich' }, schule: { id: 's' }, rolle: 'admin', toast: () => {} }) }))
 const { default: Kasse } = await import('../einlass/Kasse')
+const { papierAuswerten } = await import('../admin/Papiertickets')
 
 const ev = { id: 'ev1', titel: 'Winterkonzert', beginn: '2099-12-12T18:00:00Z', zeitzone: 'Europe/Berlin', ab: '2099-12-12T15:00:00Z', offen: false, helfer: false, preis: 15, frei: 40, kassiert: 0, papier: true }
 const TICKETS = {
@@ -86,5 +87,19 @@ describe('Papier-Hilfen', () => {
     expect(ticketPapierNr({ ticket_papier: { nummer: 4 } })).toBe(4)
     expect(ticketPapierNr({ ticket_papier: [{ nummer: 5 }] })).toBe(5)
     expect(ticketPapierNr({ ticket_papier: null })).toBeNull()
+  })
+})
+
+describe('Papiertickets-Übersicht', () => {
+  it('führt stornierte unter „Ungültig“, nicht unter „Verkauft“, und zählt sie nicht mit', () => {
+    const bestellungen = [{ id: 'b1', status: 'bezahlt', herkunft: 'papier', ticket_zahlungen: [],
+      tickets: [{ id: 't1', status: 'storniert', preis: 12, verguenstigt: false }, { id: 't2', status: 'gueltig', preis: 6, verguenstigt: true }] }]
+    const papier = [
+      { id: 'p1', nummer: 1, status: 'verkauft', ticket_id: 't1' }, { id: 'p2', nummer: 2, status: 'verkauft', ticket_id: 't2' },
+      { id: 'p3', nummer: 3, status: 'gesperrt' }, { id: 'p4', nummer: 4, status: 'frei' }, { id: 'p5', nummer: 5, status: 'geloescht' },
+    ]
+    const { zeilen, stand } = papierAuswerten(papier, bestellungen)
+    expect(Object.fromEntries(zeilen.map(z => [z.nummer, z.gruppe]))).toEqual({ 1: 'ungueltig', 2: 'verkauft', 3: 'ungueltig', 4: 'frei' })
+    expect(stand).toMatchObject({ gedruckt: 4, verkauft: 1, ermaessigt: 1, betrag: 6, frei: 1, gesperrt: 1, storniert: 1 })
   })
 })
