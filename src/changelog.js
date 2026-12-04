@@ -14,6 +14,12 @@ export const CHANGELOG = [
         en: 'Paper tickets in classic DL format with the concert photo, three per A4 sheet. When printing you choose the category (regular or reduced); the ticket shows only its price',
         tr: 'Kağıt biletler klasik DL boyutunda ve konser fotoğrafıyla, A4 sayfaya üç tane. Yazdırırken kategoriyi (tam veya indirimli) seçersin, bilette yalnızca onun fiyatı yazar',
       },
+      {
+        icon: '🗑️',
+        de: 'Unverkaufte Papiertickets lassen sich löschen, einzeln oder alle auf einmal. Ausgedruckte werden damit ungültig',
+        en: 'Unsold paper tickets can be deleted, one by one or all at once. Printed copies become invalid',
+        tr: 'Satılmamış kağıt biletler tek tek veya hepsi birden silinebilir. Çıktıları geçersiz olur',
+      },
     ],
   },
   {

@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path TO public, extensions;
-SELECT plan(48);
+SELECT plan(55);
 
 CREATE FUNCTION pg_temp.als(p uuid) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -113,10 +113,25 @@ SELECT pg_temp.als('8c000000-0000-0000-0000-000000000000');
 SELECT throws_ok($$SELECT papier_verkaufen('83000000-0000-0000-0000-000000000001', '[]'::jsonb, 0, gen_random_uuid())$$, '42501', NULL, 'Schüler verkauft nicht');
 RESET ROLE;
 
+-- ── Löschen ──
+SELECT pg_temp.als('8b000000-0000-0000-0000-000000000000');
+SELECT throws_ok($$SELECT papiertickets_loeschen('83000000-0000-0000-0000-000000000001', '{}')$$, '42501', NULL, 'Helfer löscht nicht');
+RESET ROLE;
+SELECT pg_temp.als('8a000000-0000-0000-0000-000000000000');
+SELECT is(papiertickets_loeschen('83000000-0000-0000-0000-000000000001', ARRAY[pg_temp.pid(7)::uuid, pg_temp.pid(1)::uuid])->>'anzahl', '1', 'Nur Unverkaufte werden gelöscht');
+SELECT is((SELECT string_agg(nummer || ':' || status, ',' ORDER BY nummer) FROM ticket_papier WHERE nummer IN (1, 7) AND event_id = '83000000-0000-0000-0000-000000000001'), '1:verkauft,7:geloescht', 'Verkauftes bleibt, gelöschtes bleibt belegt');
+SELECT is(papiertickets_anlegen('83000000-0000-0000-0000-000000000001', 1)->>'von', '8', 'Nummern gelöschter werden nicht neu vergeben');
+SELECT is((SELECT papierticket_sperren(id, false) FROM ticket_papier WHERE nummer = 7 AND event_id = '83000000-0000-0000-0000-000000000001')->>'grund', 'geloescht', 'Gelöschtes lässt sich nicht wieder freigeben');
+RESET ROLE;
+SELECT pg_temp.als('8b000000-0000-0000-0000-000000000000');
+SELECT is(papier_finden('83000000-0000-0000-0000-000000000001', '7')->>'grund', 'geloescht', 'Kasse weist gelöschtes ab');
+RESET ROLE;
+
 -- ── Einlass ──
 SELECT pg_temp.als('8b000000-0000-0000-0000-000000000000');
 SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(4), gen_random_uuid())->>'ergebnis', 'nicht_verkauft', 'Unverkauftes abgewiesen');
 SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(5), gen_random_uuid())->>'ergebnis', 'gesperrt', 'Gesperrtes abgewiesen');
+SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(7), gen_random_uuid())->>'ergebnis', 'gesperrt', 'Gelöschtes abgewiesen');
 SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(1, '2'), gen_random_uuid())->>'ergebnis', 'falsche_veranstaltung', 'Papierticket anderer Veranstaltung');
 SELECT is((SELECT r->>'ergebnis' || ':' || (r->>'papier_nr') || ':' || (r->>'verguenstigt') FROM ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(6), gen_random_uuid()) r), 'ok:6:true', 'Verkauftes ermäßigtes eingelassen');
 SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(6), gen_random_uuid())->>'ergebnis', 'schon_eingeloest', 'Nicht zweimal');

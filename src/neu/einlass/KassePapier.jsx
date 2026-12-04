@@ -50,7 +50,7 @@ export default function KassePapier({ ev, onFertig }) {
     const r = await finden(ev.id, code)
     if (!r.ok) {
       const nr = r.nummer ? `${T('pt_nr')} ${papierNr(r.nummer)}: ` : ''
-      return { ok: false, text: nr + T(`pt_kasse_${['unbekannt', 'falsche_veranstaltung', 'verkauft', 'gesperrt', 'verboten'].includes(r.grund) ? r.grund : 'netz'}`).replace('{titel}', r.event_titel ?? '') }
+      return { ok: false, text: nr + T(`pt_kasse_${['unbekannt', 'falsche_veranstaltung', 'verkauft', 'gesperrt', 'geloescht', 'verboten'].includes(r.grund) ? r.grund : 'netz'}`).replace('{titel}', r.event_titel ?? '') }
     }
     if (listeRef.current.some(p => p.id === r.id)) return { ok: true, text: T('pt_schon_dabei').replace('{nr}', papierNr(r.nummer)) }
     const neu = [...listeRef.current, { id: r.id, nummer: r.nummer, preis: Number(r.preis), verguenstigt: !!r.verguenstigt }]

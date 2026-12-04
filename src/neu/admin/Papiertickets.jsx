@@ -2,7 +2,7 @@
 // Verkauft wird an der Kasse; ein verkauftes Ticket öffnet die Bestellung (Zahlart ändern, stornieren).
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Ban, Printer, RotateCcw, Ticket } from 'lucide-react'
+import { Ban, Printer, RotateCcw, Ticket, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { Blatt, Feld, Knopf, Segment, Gruppe, Trenner, Zeile, Leer, Laden, FehlerText, eingabeStil } from '../../ui'
@@ -34,7 +34,8 @@ export function usePapier(eventId) {
 export function papierAuswerten(papier, bestellungen) {
   const { liste } = bestellungenAuswerten(bestellungen)
   const zuTicket = new Map(liste.flatMap(b => b.tickets.map(t => [t.id, { b, t }])))
-  const zeilen = (papier ?? []).map(p => ({ ...p, ...(p.ticket_id ? zuTicket.get(p.ticket_id) : null) }))
+  // Gelöschte zählen nirgends mit (ihre Nummern bleiben trotzdem belegt)
+  const zeilen = (papier ?? []).filter(p => p.status !== 'geloescht').map(p => ({ ...p, ...(p.ticket_id ? zuTicket.get(p.ticket_id) : null) }))
   const verkauft = zeilen.filter(p => p.status === 'verkauft' && p.t && !['storniert', 'verfallen'].includes(p.t.status))
   return {
     zeilen,
@@ -51,7 +52,7 @@ export function papierAuswerten(papier, bestellungen) {
 }
 
 export default function Papiertickets({ ev, onClose }) {
-  const { T, lang, zeitzone, schule, toast } = useApp()
+  const { T, lang, zeitzone, schule, toast, confirm } = useApp()
   const neuLaden = useNeuLaden()
   const { data: papier, isLoading, isError } = usePapier(ev.id)
   const { data: bestellungen, isLoading: laedtB } = useBestellungen(ev.id)
@@ -107,6 +108,19 @@ export default function Papiertickets({ ev, onClose }) {
     setOffenId(null)
   }
 
+  // Nur unverkaufte; ausgedruckte werden damit ungültig
+  async function loeschen(liste) {
+    if (!liste.length) return
+    if (!await confirm(T('pt_loeschen_frage').replace('{n}', liste.length), { confirmLabel: T('pt_loeschen') })) return
+    setSendet(true)
+    const { data, error } = await supabase.rpc('papiertickets_loeschen', { p_event_id: ev.id, p_ids: liste.map(p => p.id) })
+    setSendet(false)
+    neuLaden('na-papier', 'n-kassen-events')
+    if (error || !data.ok) { toast(T('tk_laden_fehler'), 'error'); return }
+    toast(T(data.anzahl === 1 ? 'pt_geloescht_1' : 'pt_geloescht_n').replace('{n}', data.anzahl), 'success')
+    setOffenId(null)
+  }
+
   if (offen?.b) return <BestellungBlatt b={offen.b} onClose={() => setOffenId(null)} />
   if (offen) return (
     <Blatt titel={`${T('pt_nr')} ${papierNr(offen.nummer)}`} onClose={() => setOffenId(null)}>
@@ -123,6 +137,8 @@ export default function Papiertickets({ ev, onClose }) {
           <div style={{ fontSize: 15, color: 'var(--text-2)', lineHeight: 1.45 }}>{T('pt_sperren_hinweis')}</div>
         </>}
         {offen.status === 'gesperrt' && <Knopf voll variante="sekundaer" icon={RotateCcw} onClick={() => sperren(offen, false)} disabled={sendet}>{T('pt_entsperren')}</Knopf>}
+        <Knopf voll variante="rahmen" icon={Trash2} onClick={() => loeschen([offen])} disabled={sendet}>{T('pt_loeschen')}</Knopf>
+        <div style={{ fontSize: 15, color: 'var(--text-2)', lineHeight: 1.45 }}>{T('pt_loeschen_hinweis')}</div>
       </div>
     </Blatt>
   )
@@ -163,7 +179,11 @@ export default function Papiertickets({ ev, onClose }) {
           {zeilen.length > 0 && !drucken && <>
             <Segment label={T('n_filter')} wert={filter} onChange={setFilter}
               optionen={FILTER.map(f => [f, `${T(`pt_filter_${f}`)} (${zeilen.filter(p => p.status === f).length})`])} />
-            {filter === 'frei' && stand.frei > 0 && <Knopf voll variante="sekundaer" icon={Printer} onClick={() => pdf(sichtbar)}>{T('pt_freie_drucken').replace('{n}', stand.frei)}</Knopf>}
+            {filter === 'frei' && stand.frei > 0 && <>
+              <Knopf voll variante="sekundaer" icon={Printer} onClick={() => pdf(sichtbar)} disabled={sendet}>{T('pt_freie_drucken').replace('{n}', stand.frei)}</Knopf>
+              <Knopf voll variante="rahmen" icon={Trash2} onClick={() => loeschen(sichtbar)} disabled={sendet}>{T('pt_freie_loeschen').replace('{n}', stand.frei)}</Knopf>
+            </>}
+            {filter === 'gesperrt' && stand.gesperrt > 0 && <Knopf voll variante="rahmen" icon={Trash2} onClick={() => loeschen(sichtbar)} disabled={sendet}>{T('pt_gesperrte_loeschen').replace('{n}', stand.gesperrt)}</Knopf>}
             {sichtbar.length === 0 ? <Leer text={T('pt_keine')} /> : (
               <Gruppe style={{ margin: 0 }}>
                 {sichtbar.map((p, i) => (
