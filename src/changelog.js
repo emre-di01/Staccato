@@ -1,9 +1,21 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.30'
+export const CURRENT_VERSION = '2.9.31'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.31',
+    date: '2026-12-04',
+    features: [
+      {
+        icon: '🖨️',
+        de: 'Papiertickets im klassischen DIN-lang-Format mit dem Konzertfoto, drei pro A4-Blatt. Beim Drucken wählst du die Kategorie (normal oder ermäßigt), auf dem Ticket steht nur deren Preis',
+        en: 'Paper tickets in classic DL format with the concert photo, three per A4 sheet. When printing you choose the category (regular or reduced); the ticket shows only its price',
+        tr: 'Kağıt biletler klasik DL boyutunda ve konser fotoğrafıyla, A4 sayfaya üç tane. Yazdırırken kategoriyi (tam veya indirimli) seçersin, bilette yalnızca onun fiyatı yazar',
+      },
+    ],
+  },
   {
     version: '2.9.30',
     date: '2026-12-04',

@@ -18,6 +18,5 @@ export function papierEingabe(text) {
   return null
 }
 
-// Summe der Posten in Euro (Cent-genau). posten: [{ preis_normal, preis_verguenstigt, verguenstigt }]
-export const papierSumme = posten =>
-  posten.reduce((s, p) => s + Math.round((p.verguenstigt ? p.preis_verguenstigt : p.preis_normal) * 100), 0) / 100
+// Summe der Posten in Euro (Cent-genau). posten: [{ preis }]
+export const papierSumme = posten => posten.reduce((s, p) => s + Math.round(p.preis * 100), 0) / 100

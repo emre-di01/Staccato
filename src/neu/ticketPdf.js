@@ -17,14 +17,13 @@ export function zeichneTicket(cvs, { ticket, nr, anzahl, event, schule, qr, logo
   schritteZeichnen(ctx, ticketSchritte({ ticket, nr, anzahl, nummer: ticketNummer(ticket), preis: euro(ticket.preis, lang), event, schule, qr, logo, texte, lang, messe }))
 }
 
-// Papierticket (A6 quer). papier: { nummer, code, preis_normal, preis_verguenstigt }
-export function zeichnePapier(cvs, { papier, event, schule, qr, logo, T, lang }) {
+// Papierticket (DIN lang). papier: { nummer, code, preis, verguenstigt }; foto: Titelbild der Veranstaltung oder null
+export function zeichnePapier(cvs, { papier, event, schule, qr, logo, foto, T, lang }) {
   cvs.width = PB; cvs.height = PH
   const ctx = cvs.getContext('2d')
   const messe = (text, g, fett) => { ctx.font = schrift(g, fett); return ctx.measureText(text).width }
-  const texte = { schild: T('pt_schild'), nummer: T('pt_nr'), normal: T('pt_normal'), ermaessigt: T('pt_ermaessigt'), ankreuzen: T('pt_ankreuzen'), hinweis: T('pt_hinweis') }
-  const preise = { normal: euro(papier.preis_normal, lang), ermaessigt: papier.preis_verguenstigt == null ? null : euro(papier.preis_verguenstigt, lang) }
-  schritteZeichnen(ctx, papierSchritte({ papier, preise, event, schule, qr, logo, texte, lang, messe }))
+  const texte = { nummer: T('pt_nr'), normal: T('pt_normal'), ermaessigt: T('pt_ermaessigt'), hinweis: T('pt_hinweis') }
+  schritteZeichnen(ctx, papierSchritte({ papier, preis: euro(papier.preis, lang), event, schule, qr, logo, foto, texte, lang, messe }))
 }
 
 function schritteZeichnen(ctx, schritte) {
@@ -72,23 +71,24 @@ async function zeichner({ anzahl, event, schule, T, lang }) {
   }
 }
 
-// Papiertickets zum Ausschneiden: vier A6-Tickets quer auf einer A4-Seite quer, mit Schnittlinien
-export async function papierPdf({ tickets, event, schule, T, lang }) {
+// Papiertickets zum Ausschneiden: drei DIN-lang-Tickets (210 × 99 mm) untereinander auf A4 hochkant, mit Schnittlinien.
+// fotoUrl: Titelbild der Veranstaltung (signierte URL) oder null
+export async function papierPdf({ tickets, event, schule, fotoUrl, T, lang }) {
   const { default: jsPDF } = await import('jspdf')
   try { await document.fonts?.ready } catch { /* egal */ }
   const logo = schule.logo_url ? await bildLaden(schule.logo_url, true).catch(() => null) : null
+  const foto = fotoUrl ? await bildLaden(fotoUrl, true).catch(() => null) : null
   const cvs = document.createElement('canvas')
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' })
-  const B4 = 297 / 2, H4 = 210 / 2
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const schnitt = () => {
     doc.setDrawColor(170); doc.setLineWidth(0.2); doc.setLineDashPattern([1.5, 1.5], 0)
-    doc.line(B4, 0, B4, 210); doc.line(0, H4, 297, H4)
+    doc.line(0, 99, 210, 99); doc.line(0, 198, 210, 198)
   }
   for (const [i, papier] of tickets.entries()) {
-    if (i > 0 && i % 4 === 0) { schnitt(); doc.addPage('a4', 'landscape') }
+    if (i > 0 && i % 3 === 0) { schnitt(); doc.addPage('a4') }
     const qr = qrPfad(QRCode.create(ticketQrInhalt(papier.code), { errorCorrectionLevel: 'M' }).modules)
-    zeichnePapier(cvs, { papier, event, schule, qr, logo, T, lang })
-    doc.addImage(cvs.toDataURL('image/jpeg', 0.92), 'JPEG', (i % 2) * B4, (Math.floor(i / 2) % 2) * H4, B4, H4)
+    zeichnePapier(cvs, { papier, event, schule, qr, logo, foto, T, lang })
+    doc.addImage(cvs.toDataURL('image/jpeg', 0.9), 'JPEG', 0, (i % 3) * 99, 210, 99)
   }
   schnitt()
   const erste = String(tickets[0]?.nummer ?? '').padStart(4, '0'), letzte = String(tickets.at(-1)?.nummer ?? '').padStart(4, '0')

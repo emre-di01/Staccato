@@ -15,8 +15,8 @@ const { default: Kasse } = await import('../einlass/Kasse')
 
 const ev = { id: 'ev1', titel: 'Winterkonzert', beginn: '2099-12-12T18:00:00Z', zeitzone: 'Europe/Berlin', ab: '2099-12-12T15:00:00Z', offen: false, helfer: false, preis: 15, frei: 40, kassiert: 0, papier: true }
 const TICKETS = {
-  7: { ok: true, id: 'p7', nummer: 7, preis_normal: 15, preis_verguenstigt: 10 },
-  8: { ok: true, id: 'p8', nummer: 8, preis_normal: 15, preis_verguenstigt: 10 },
+  7: { ok: true, id: 'p7', nummer: 7, preis: 15, verguenstigt: false },
+  8: { ok: true, id: 'p8', nummer: 8, preis: 10, verguenstigt: true },
   3: { ok: false, grund: 'verkauft', nummer: 3 },
 }
 let root
@@ -43,7 +43,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = '' })
 
 describe('Kasse: Papiertickets', () => {
-  it('verkauft mehrere eingetippte Tickets, je Ticket normal oder ermäßigt, einmal kassiert', async () => {
+  it('verkauft mehrere eingetippte Tickets mit ihrer aufgedruckten Kategorie, einmal kassiert', async () => {
     root = createRoot(document.body.appendChild(document.createElement('div')))
     await act(async () => root.render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Kasse /></QueryClientProvider></MemoryRouter>))
     await warte()
@@ -59,13 +59,12 @@ describe('Kasse: Papiertickets', () => {
     expect(text()).toContain('Nr. 0003: schon verkauft')
     await tippe('99')
     expect(text()).toContain('Kein Papierticket dieser Veranstaltung')
-    expect(text()).toContain('Zusammen 30 €')
-    await klick('Ermäßigt', 1)   // Nr. 0008 ermäßigt
+    expect(text()).toContain('Ermäßigt')
     expect(text()).toContain('Zusammen 25 €')
     await klick('25 € bar erhalten')
     expect(aufrufe('papier_verkaufen')[0]).toMatchObject({
       p_event_id: 'ev1', p_betrag: 25, p_methode: 'bar', p_name: null,
-      p_posten: [{ id: 'p7', verguenstigt: false }, { id: 'p8', verguenstigt: true }],
+      p_posten: [{ id: 'p7' }, { id: 'p8' }],
     })
     expect(text()).toContain('2 Tickets verkauft')
     expect(text()).toContain('Bitte aushändigen')
@@ -82,7 +81,7 @@ describe('Papier-Hilfen', () => {
     expect(papierEingabe('')).toBeNull()
   })
   it('rechnet cent-genau und formatiert Nummern', () => {
-    expect(papierSumme([{ preis_normal: 15.1, preis_verguenstigt: 10.2, verguenstigt: false }, { preis_normal: 15.1, preis_verguenstigt: 10.2, verguenstigt: true }])).toBe(25.3)
+    expect(papierSumme([{ preis: 15.1 }, { preis: 10.2 }])).toBe(25.3)
     expect(papierNr(7)).toBe('0007')
     expect(ticketPapierNr({ ticket_papier: { nummer: 4 } })).toBe(4)
     expect(ticketPapierNr({ ticket_papier: [{ nummer: 5 }] })).toBe(5)

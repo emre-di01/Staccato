@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path TO public, extensions;
-SELECT plan(46);
+SELECT plan(48);
 
 CREATE FUNCTION pg_temp.als(p uuid) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -54,14 +54,15 @@ SELECT is((SELECT count(*) FROM ticket_papier WHERE event_id = '83000000-0000-00
 RESET ROLE;
 SELECT pg_temp.als('8a000000-0000-0000-0000-000000000000');
 SELECT is(papiertickets_anlegen('83000000-0000-0000-0000-000000000001', 5), '{"ok": true, "von": 1, "bis": 5}'::jsonb, 'Admin druckt fünf');
-SELECT is(papiertickets_anlegen('83000000-0000-0000-0000-000000000001', 2)->>'von', '6', 'Nummern laufen weiter');
+SELECT is(papiertickets_anlegen('83000000-0000-0000-0000-000000000001', 2, true)->>'von', '6', 'Ermäßigte: Nummern laufen weiter');
+SELECT is(papiertickets_anlegen('83000000-0000-0000-0000-000000000002', 1, true)->>'grund', 'kein_ermaessigt', 'Ohne ermäßigten Preis keine ermäßigten Tickets');
 SELECT is(papiertickets_anlegen('83000000-0000-0000-0000-000000000001', 0)->>'grund', 'anzahl', 'Anzahl 0 abgelehnt');
 SELECT is(papiertickets_anlegen('83000000-0000-0000-0000-000000000001', 201)->>'grund', 'anzahl', 'Mehr als 200 abgelehnt');
 SELECT is(papiertickets_anlegen('83000000-0000-0000-0000-000000000002', 1)->>'von', '1', 'Zweite Veranstaltung beginnt bei 1');
 SELECT is((SELECT count(*) FROM ticket_papier WHERE event_id = '83000000-0000-0000-0000-000000000001'), 7::bigint, 'Admin liest Papiertickets');
-SELECT is((SELECT preis_normal || '/' || preis_verguenstigt FROM ticket_papier WHERE nummer = 1 AND event_id = '83000000-0000-0000-0000-000000000001'), '15.00/10.00', 'Preise beim Drucken übernommen');
+SELECT is((SELECT string_agg(nummer || ':' || preis || ':' || verguenstigt, ',' ORDER BY nummer) FROM ticket_papier WHERE nummer IN (1, 6) AND event_id = '83000000-0000-0000-0000-000000000001'), '1:15.00:false,6:10.00:true', 'Kategorie und Preis beim Drucken festgelegt');
 SELECT is((SELECT count(*) FROM ticket_papier WHERE event_id = '83000000-0000-0000-0000-000000000001' AND status = 'frei'), 7::bigint, 'Gedruckt = frei');
-SELECT throws_ok($$INSERT INTO ticket_papier (event_id, nummer, preis_normal) VALUES ('83000000-0000-0000-0000-000000000001', 99, 1)$$, '42501', NULL, 'Kein direktes Schreiben');
+SELECT throws_ok($$INSERT INTO ticket_papier (event_id, nummer, preis) VALUES ('83000000-0000-0000-0000-000000000001', 99, 1)$$, '42501', NULL, 'Kein direktes Schreiben');
 -- Nr. 5 verloren
 SELECT is((SELECT papierticket_sperren(id, true) FROM ticket_papier WHERE nummer = 5 AND event_id = '83000000-0000-0000-0000-000000000001')->>'ok', 'true', 'Sperren');
 RESET ROLE;
@@ -75,7 +76,7 @@ CREATE FUNCTION pg_temp.pid(n integer) RETURNS text LANGUAGE sql SECURITY DEFINE
 -- ── Kasse: finden ──
 SELECT pg_temp.als('8b000000-0000-0000-0000-000000000000');
 SELECT is((SELECT count(*) FROM ticket_papier), 0::bigint, 'Helfer liest die Tabelle nicht (Codes)');
-SELECT is(papier_finden('83000000-0000-0000-0000-000000000001', '3')->>'nummer', '3', 'Per Nummer gefunden');
+SELECT is((SELECT r->>'nummer' || ':' || (r->>'preis') || ':' || (r->>'verguenstigt') FROM papier_finden('83000000-0000-0000-0000-000000000001', '3') r), '3:15.00:false', 'Per Nummer gefunden, mit Kategorie');
 SELECT is(papier_finden('83000000-0000-0000-0000-000000000001', ' ' || upper(pg_temp.c(4)) || ' ')->>'nummer', '4', 'Per Code gefunden');
 SELECT is(papier_finden('83000000-0000-0000-0000-000000000001', '99')->>'grund', 'unbekannt', 'Unbekannte Nummer');
 SELECT is(papier_finden('83000000-0000-0000-0000-000000000001', pg_temp.c(1, '2'))->>'grund', 'falsche_veranstaltung', 'Ticket der anderen Veranstaltung');
@@ -85,10 +86,11 @@ SELECT throws_ok($$SELECT papier_finden('83000000-0000-0000-0000-000000000002', 
 
 -- ── Kasse: verkaufen ──
 CREATE TEMP TABLE v AS SELECT gen_random_uuid() AS id;
-SELECT is(papier_verkaufen('83000000-0000-0000-0000-000000000001', jsonb_build_array(jsonb_build_object('id', pg_temp.pid(1)), jsonb_build_object('id', pg_temp.pid(2), 'verguenstigt', true)),
+SELECT is(papier_verkaufen('83000000-0000-0000-0000-000000000001', jsonb_build_array(jsonb_build_object('id', pg_temp.pid(1)), jsonb_build_object('id', pg_temp.pid(6))),
   25, (SELECT id FROM v), 'bar'), '{"ok": true, "anzahl": 2}'::jsonb, 'Zwei verkauft (normal + ermäßigt)');
-SELECT is(papier_verkaufen('83000000-0000-0000-0000-000000000001', jsonb_build_array(jsonb_build_object('id', pg_temp.pid(1)), jsonb_build_object('id', pg_temp.pid(2), 'verguenstigt', true)),
+SELECT is(papier_verkaufen('83000000-0000-0000-0000-000000000001', jsonb_build_array(jsonb_build_object('id', pg_temp.pid(1)), jsonb_build_object('id', pg_temp.pid(6))),
   25, (SELECT id FROM v), 'bar')->>'anzahl', '2', 'Wiederholung verbucht nichts doppelt');
+SELECT is(papier_verkaufen('83000000-0000-0000-0000-000000000001', jsonb_build_array(jsonb_build_object('id', pg_temp.pid(7), 'verguenstigt', false)), 15, gen_random_uuid())->>'grund', 'betrag', 'Kategorie lässt sich an der Kasse nicht ändern');
 SELECT is(papier_finden('83000000-0000-0000-0000-000000000001', '1')->>'grund', 'verkauft', 'Verkauftes nicht nochmal');
 SELECT is(papier_verkaufen('83000000-0000-0000-0000-000000000001', jsonb_build_array(jsonb_build_object('id', pg_temp.pid(1))), 15, gen_random_uuid())->>'grund', 'nicht_frei', 'Verkauftes nicht nochmal verkaufen');
 SELECT is(papier_verkaufen('83000000-0000-0000-0000-000000000001', jsonb_build_array(jsonb_build_object('id', pg_temp.pid(5))), 15, gen_random_uuid())->>'grund', 'nicht_frei', 'Gesperrtes nicht verkaufen');
@@ -103,7 +105,7 @@ SELECT is((SELECT (e->>'frei') || '/' || (e->>'papier') FROM jsonb_array_element
 RESET ROLE;
 
 SELECT is((SELECT string_agg(t.preis || ':' || t.verguenstigt || ':' || t.status, ',' ORDER BY p.nummer) FROM ticket_papier p JOIN tickets t ON t.id = p.ticket_id AND t.code = p.code
-  WHERE p.event_id = '83000000-0000-0000-0000-000000000001'), '15.00:false:gueltig,10.00:true:gueltig,15.00:false:gueltig', 'Gültige Tickets mit aufgedrucktem Code');
+  WHERE p.event_id = '83000000-0000-0000-0000-000000000001'), '15.00:false:gueltig,15.00:false:gueltig,10.00:true:gueltig', 'Gültige Tickets mit aufgedrucktem Code');
 SELECT is((SELECT string_agg(methode || ':' || betrag, ',' ORDER BY betrag) FROM ticket_zahlungen z JOIN ticket_bestellungen b ON b.id = z.bestellung_id
   WHERE b.event_id = '83000000-0000-0000-0000-000000000001' AND b.herkunft = 'papier'), 'karte:15.00,bar:25.00', 'Zahlungen erfasst');
 
@@ -116,8 +118,8 @@ SELECT pg_temp.als('8b000000-0000-0000-0000-000000000000');
 SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(4), gen_random_uuid())->>'ergebnis', 'nicht_verkauft', 'Unverkauftes abgewiesen');
 SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(5), gen_random_uuid())->>'ergebnis', 'gesperrt', 'Gesperrtes abgewiesen');
 SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(1, '2'), gen_random_uuid())->>'ergebnis', 'falsche_veranstaltung', 'Papierticket anderer Veranstaltung');
-SELECT is((SELECT r->>'ergebnis' || ':' || (r->>'papier_nr') || ':' || (r->>'verguenstigt') FROM ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(2), gen_random_uuid()) r), 'ok:2:true', 'Verkauftes ermäßigtes eingelassen');
-SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(2), gen_random_uuid())->>'ergebnis', 'schon_eingeloest', 'Nicht zweimal');
+SELECT is((SELECT r->>'ergebnis' || ':' || (r->>'papier_nr') || ':' || (r->>'verguenstigt') FROM ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(6), gen_random_uuid()) r), 'ok:6:true', 'Verkauftes ermäßigtes eingelassen');
+SELECT is(ticket_scannen('83000000-0000-0000-0000-000000000001', pg_temp.c(6), gen_random_uuid())->>'ergebnis', 'schon_eingeloest', 'Nicht zweimal');
 SELECT is((SELECT r->>'ergebnis' || ':' || (r->>'papier_nr') FROM ticket_pruefen('83000000-0000-0000-0000-000000000001', pg_temp.c(1)) r), 'gueltig:1', 'Prüfmodus kennt Papiertickets');
 SELECT is(ticket_pruefen('83000000-0000-0000-0000-000000000001', pg_temp.c(4))->>'ergebnis', 'nicht_verkauft', 'Prüfmodus: unverkauft');
 RESET ROLE;

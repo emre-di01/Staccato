@@ -9,7 +9,7 @@ import { Blatt, Feld, Knopf, Segment, Gruppe, Trenner, Zeile, Leer, Laden, Fehle
 import { useNeuLaden } from '../daten'
 import { dateiSpeichern } from '../dateiSpeichern'
 import { tagLabel, uhrzeit } from '../zeit'
-import { bestellungenAuswerten, euro } from '../tickets'
+import { bestellungenAuswerten, euro, useTicketEinstellungen } from '../tickets'
 import { papierNr } from '../papier'
 import { useBestellungen, BestellungBlatt } from './TicketBestellungen'
 
@@ -22,7 +22,7 @@ export function usePapier(eventId) {
     enabled: !!eventId,
     queryFn: async () => {
       const { data, error } = await supabase.from('ticket_papier')
-        .select('id, nummer, code, preis_normal, preis_verguenstigt, status, ticket_id, erstellt_am, gesperrt_am')
+        .select('id, nummer, code, preis, verguenstigt, status, ticket_id, erstellt_am, gesperrt_am')
         .eq('event_id', eventId).order('nummer')
       if (error) throw error
       return data
@@ -58,7 +58,10 @@ export default function Papiertickets({ ev, onClose }) {
   const [filter, setFilter] = useState('frei')
   const [offenId, setOffenId] = useState(null)
   const [drucken, setDrucken] = useState(false)
-  const [anzahl, setAnzahl] = useState('8')
+  const [anzahl, setAnzahl] = useState('9')
+  const [ermaessigt, setErmaessigt] = useState(false)
+  const { data: einstellungen } = useTicketEinstellungen(ev.id)
+  const mitErmaessigt = einstellungen?.preis_verguenstigt != null
   const [sendet, setSendet] = useState(false)
   const [fehler, setFehler] = useState('')
 
@@ -70,7 +73,9 @@ export default function Papiertickets({ ev, onClose }) {
     if (!liste.length) return
     try {
       const { papierPdf } = await import('../ticketPdf')
-      dateiSpeichern(await papierPdf({ tickets: liste, event: ev, schule, T, lang }))
+      // Konzertfoto (Titelbild der Veranstaltung); ohne Foto die Schulfarbe
+      const fotoUrl = ev.bild_pfad ? (await supabase.storage.from('event-bilder').createSignedUrl(ev.bild_pfad, 600)).data?.signedUrl : null
+      dateiSpeichern(await papierPdf({ tickets: liste, event: ev, schule, fotoUrl, T, lang }))
       toast(T('tk_gespeichert_pdf'), 'success')
     } catch { toast(T('tk_pdf_fehler'), 'error') }
   }
@@ -80,10 +85,10 @@ export default function Papiertickets({ ev, onClose }) {
     if (!Number.isInteger(n) || n < 1 || n > 200) { setFehler(T('pt_fehler_anzahl')); return }
     setSendet(true)
     setFehler('')
-    const { data, error } = await supabase.rpc('papiertickets_anlegen', { p_event_id: ev.id, p_anzahl: n })
+    const { data, error } = await supabase.rpc('papiertickets_anlegen', { p_event_id: ev.id, p_anzahl: n, p_verguenstigt: mitErmaessigt && ermaessigt })
     if (error || !data.ok) { setSendet(false); setFehler(T(error ? 'tk_laden_fehler' : `pt_fehler_${data.grund}`)); return }
     const { data: neu, error: e2 } = await supabase.from('ticket_papier')
-      .select('id, nummer, code, preis_normal, preis_verguenstigt').eq('event_id', ev.id).gte('nummer', data.von).lte('nummer', data.bis).order('nummer')
+      .select('id, nummer, code, preis, verguenstigt').eq('event_id', ev.id).gte('nummer', data.von).lte('nummer', data.bis).order('nummer')
     neuLaden('na-papier', 'n-kassen-events')
     if (e2) { setSendet(false); setFehler(T('tk_laden_fehler')); return }
     await pdf(neu)
@@ -110,8 +115,7 @@ export default function Papiertickets({ ev, onClose }) {
           {offen.status === 'gesperrt' ? T('pt_status_gesperrt_am').replace('{zeit}', zeit(offen.gesperrt_am)) : T('pt_status_frei_am').replace('{zeit}', zeit(offen.erstellt_am))}
         </div>
         <Gruppe style={{ margin: 0 }}>
-          <Zeile titel={T('pt_normal')} wert={euro(offen.preis_normal, lang)} wertFarbe="var(--text)" chevron={false} />
-          {offen.preis_verguenstigt != null && <><Trenner /><Zeile titel={T('pt_ermaessigt')} wert={euro(offen.preis_verguenstigt, lang)} wertFarbe="var(--text)" chevron={false} /></>}
+          <Zeile titel={T(offen.verguenstigt ? 'pt_ermaessigt' : 'pt_normal')} wert={euro(offen.preis, lang)} wertFarbe="var(--text)" chevron={false} />
         </Gruppe>
         {offen.status === 'frei' && <>
           <Knopf voll variante="sekundaer" icon={Printer} onClick={() => pdf([offen])} disabled={sendet}>{T('pt_nochmal_drucken')}</Knopf>
@@ -142,6 +146,12 @@ export default function Papiertickets({ ev, onClose }) {
           )}
 
           {drucken ? <>
+            {mitErmaessigt && (
+              <Feld label={T('pt_kategorie')}>
+                <Segment label={T('pt_kategorie')} wert={ermaessigt ? 'e' : 'n'} onChange={v => setErmaessigt(v === 'e')}
+                  optionen={[['n', `${T('pt_normal')} · ${euro(einstellungen.preis_normal, lang)}`], ['e', `${T('pt_ermaessigt')} · ${euro(einstellungen.preis_verguenstigt, lang)}`]]} />
+              </Feld>
+            )}
             <Feld label={T('pt_wie_viele')} hinweis={T('pt_wie_viele_hinweis')}>
               <input value={anzahl} inputMode="numeric" onChange={e => { setAnzahl(e.target.value.replace(/\D/g, '')); setFehler('') }} style={eingabeStil} />
             </Feld>
@@ -167,8 +177,8 @@ export default function Papiertickets({ ev, onClose }) {
                         p.b.zahlung?.person?.voller_name,
                         p.b.kaeufer_name,
                         ['storniert', 'eingeloest'].includes(p.t.status) ? T(`pt_ticket_${p.t.status}`) : null,
-                      ].filter(Boolean).join(' · ') : p.status === 'gesperrt' ? zeit(p.gesperrt_am) : null}
-                      wert={p.status === 'verkauft' && p.t ? euro(p.t.preis, lang) : null}
+                      ].filter(Boolean).join(' · ') : [T(p.verguenstigt ? 'pt_ermaessigt' : 'pt_normal'), p.status === 'gesperrt' ? zeit(p.gesperrt_am) : null].filter(Boolean).join(' · ')}
+                      wert={euro(p.status === 'verkauft' && p.t ? p.t.preis : p.preis, lang)}
                       wertFarbe={p.t?.status === 'storniert' ? 'var(--danger)' : 'var(--text)'} />
                   </div>
                 ))}

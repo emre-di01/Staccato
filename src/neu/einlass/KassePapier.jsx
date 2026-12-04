@@ -1,5 +1,5 @@
 // Kasse: vorgedruckte Papiertickets verkaufen. Alle Tickets nacheinander scannen (oder Nummer eintippen),
-// je Ticket Normal oder Ermäßigt wählen, einmal kassieren. Erst dann sind sie gültig.
+// einmal kassieren. Kategorie und Preis stehen auf dem Ticket. Erst nach dem Kassieren sind sie gültig.
 import { useRef, useState } from 'react'
 import { Banknote, CreditCard, Hash, ScanLine, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -11,7 +11,7 @@ import { papierEingabe, papierNr, papierSumme } from '../papier'
 
 const QR_FORMATE = ['qr_code']
 const GLEICHER_CODE_MS = 4000
-const GRUENDE = ['geschlossen', 'anzahl', 'nicht_frei', 'preis', 'zu_wenig_frei', 'betrag', 'methode', 'verboten', 'netz']
+const GRUENDE = ['geschlossen', 'anzahl', 'nicht_frei', 'zu_wenig_frei', 'betrag', 'methode', 'verboten', 'netz']
 
 // Ticket suchen. Ergebnis { ok, … } oder { ok: false, grund, nummer?, event_titel? }
 async function finden(eventId, eingabe) {
@@ -24,7 +24,7 @@ async function finden(eventId, eingabe) {
 
 export default function KassePapier({ ev, onFertig }) {
   const { T, lang } = useApp()
-  const [posten, setPosten] = useState([])        // [{ id, nummer, preis_normal, preis_verguenstigt, verguenstigt }]
+  const [posten, setPosten] = useState([])        // [{ id, nummer, preis, verguenstigt }]
   const [eintippen, setEintippen] = useState(false)
   const [eingabe, setEingabe] = useState('')
   const [scannt, setScannt] = useState(false)
@@ -53,7 +53,7 @@ export default function KassePapier({ ev, onFertig }) {
       return { ok: false, text: nr + T(`pt_kasse_${['unbekannt', 'falsche_veranstaltung', 'verkauft', 'gesperrt', 'verboten'].includes(r.grund) ? r.grund : 'netz'}`).replace('{titel}', r.event_titel ?? '') }
     }
     if (listeRef.current.some(p => p.id === r.id)) return { ok: true, text: T('pt_schon_dabei').replace('{nr}', papierNr(r.nummer)) }
-    const neu = [...listeRef.current, { id: r.id, nummer: r.nummer, preis_normal: Number(r.preis_normal), preis_verguenstigt: r.preis_verguenstigt == null ? null : Number(r.preis_verguenstigt), verguenstigt: false }]
+    const neu = [...listeRef.current, { id: r.id, nummer: r.nummer, preis: Number(r.preis), verguenstigt: !!r.verguenstigt }]
     listeRef.current = neu
     setPosten(neu)
     setFehler('')
@@ -67,18 +67,13 @@ export default function KassePapier({ ev, onFertig }) {
     if (m.ok) setEingabe('')
   }
 
-  function umschalten(id, verguenstigt) {
-    setFehler('')
-    setPosten(posten.map(p => p.id === id ? { ...p, verguenstigt } : p))
-  }
-
   async function verkaufen(m) {
     setMethode(m)
     setUnklar(true)
     setSendet(true)
     setFehler('')
     const r = await sicherAusfuehren('papier_verkaufen', {
-      p_event_id: ev.id, p_posten: posten.map(p => ({ id: p.id, verguenstigt: p.verguenstigt })),
+      p_event_id: ev.id, p_posten: posten.map(p => ({ id: p.id })),
       p_betrag: betrag, p_vorgang: vorgang, p_methode: m, p_name: name.trim() || null,
     })
     setSendet(false)
@@ -122,17 +117,9 @@ export default function KassePapier({ ev, onFertig }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 64, padding: '8px 4px 8px 16px' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 17, fontWeight: 700 }}>{T('pt_nr')} {papierNr(p.nummer)}</div>
-                  <div style={{ fontSize: 15, color: 'var(--text-2)' }}>{geldKurz(p.verguenstigt ? p.preis_verguenstigt : p.preis_normal, lang)}</div>
+                  <div style={{ fontSize: 15, color: 'var(--text-2)' }}>{T(p.verguenstigt ? 'pt_ermaessigt' : 'pt_normal')}</div>
                 </div>
-                {p.preis_verguenstigt != null && (
-                  <div role="group" aria-label={`${T('pt_nr')} ${papierNr(p.nummer)}`} style={{ display: 'flex', padding: 3, borderRadius: 12, background: 'var(--n-fill-2)', gap: 3 }}>
-                    {[[false, 'pt_normal'], [true, 'pt_ermaessigt']].map(([v, k]) => (
-                      <button key={k} type="button" aria-pressed={p.verguenstigt === v} disabled={unklar} onClick={() => umschalten(p.id, v)}
-                        style={{ minHeight: 44, padding: '0 10px', borderRadius: 9, border: 'none', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer',
-                          background: p.verguenstigt === v ? 'var(--primary)' : 'transparent', color: p.verguenstigt === v ? 'var(--primary-fg)' : 'var(--text)' }}>{T(k)}</button>
-                    ))}
-                  </div>
-                )}
+                <div style={{ fontSize: 18, fontWeight: 700, whiteSpace: 'nowrap' }}>{geldKurz(p.preis, lang)}</div>
                 <button type="button" aria-label={T('pt_entfernen').replace('{nr}', papierNr(p.nummer))} disabled={unklar} onClick={() => setPosten(posten.filter(x => x.id !== p.id))}
                   style={{ width: 44, height: 44, borderRadius: 22, border: 'none', background: 'transparent', color: 'var(--text-2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={20} /></button>
               </div>
