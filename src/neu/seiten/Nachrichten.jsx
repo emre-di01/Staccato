@@ -5,7 +5,7 @@ import { Megaphone, Music, Trash2, PenSquare, Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { Seite, Gruppe, Trenner, Leer, Laden, Knopf, Segment, Blatt, Feld, eingabeStil } from '../../ui'
-import { useNeuLaden } from '../daten'
+import { useNeuLaden, personenNamen } from '../daten'
 import { useBasis } from '../rolle'
 import { useLehrerKurse } from '../lehrerDaten'
 import { uhrzeit, tagLabel, tagKey } from '../zeit'
@@ -33,7 +33,13 @@ export default function NeuNachrichten() {
         .select('id, typ, betreff, inhalt, gesendet_am, gesendet_von, empfaenger_id, sender:profiles!nachrichten_gesendet_von_fkey(voller_name, avatar_url), empfaenger:profiles!nachrichten_empfaenger_id_fkey(voller_name, avatar_url), kurs:unterricht(name), gelesen:nachricht_gelesen(nachricht_id), geloescht:nachricht_geloescht(nachricht_id)')
         .order('gesendet_am', { ascending: false })
       if (error) throw error
-      return (data ?? []).filter(n => !n.geloescht?.length)
+      const liste = (data ?? []).filter(n => !n.geloescht?.length)
+      const namen = await personenNamen(liste.flatMap(n => [!n.sender && n.gesendet_von, n.empfaenger_id && !n.empfaenger && n.empfaenger_id]))
+      return liste.map(n => ({
+        ...n,
+        sender: n.sender ?? namen.get(n.gesendet_von) ?? null,
+        empfaenger: n.empfaenger ?? (n.empfaenger_id ? namen.get(n.empfaenger_id) ?? null : null),
+      }))
     },
   })
 

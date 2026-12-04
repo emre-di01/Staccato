@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
+import { personenNamen } from '../daten'
 
 const TAG = 24 * 60 * 60 * 1000
 
@@ -31,12 +32,14 @@ export function useKinderKurse() {
     queryFn: async () => {
       if (!kinder.length) return []
       const { data, error } = await supabase.from('unterricht_schueler')
-        .select('schueler_id, unterricht(id, name, typ, schule_id, raeume(name), unterricht_lehrer(profiles!unterricht_lehrer_lehrer_id_fkey(voller_name)))')
+        .select('schueler_id, unterricht(id, name, typ, schule_id, raeume(name), unterricht_lehrer(lehrer_id, profiles!unterricht_lehrer_lehrer_id_fkey(voller_name)))')
         .in('schueler_id', kinder.map(k => k.id)).eq('status', 'aktiv')
       if (error) throw error
-      return (data ?? []).filter(d => d.unterricht && d.unterricht.schule_id === schule?.id).map(d => ({
+      const zeilen = (data ?? []).filter(d => d.unterricht && d.unterricht.schule_id === schule?.id)
+      const namen = await personenNamen(zeilen.flatMap(d => (d.unterricht.unterricht_lehrer ?? []).filter(ul => !ul.profiles).map(ul => ul.lehrer_id)))
+      return zeilen.map(d => ({
         kindId: d.schueler_id,
-        kurs: { ...d.unterricht, lehrer: (d.unterricht.unterricht_lehrer ?? []).map(ul => ul.profiles?.voller_name).filter(Boolean) },
+        kurs: { ...d.unterricht, lehrer: (d.unterricht.unterricht_lehrer ?? []).map(ul => (ul.profiles ?? namen.get(ul.lehrer_id))?.voller_name).filter(Boolean) },
       }))
     },
   })

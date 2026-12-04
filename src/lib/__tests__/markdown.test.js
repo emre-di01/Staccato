@@ -45,5 +45,6 @@ describe('safeMarkdown', () => {
     expect(result).toContain('<h3>')
     expect(result).toContain('Zeile 1')
     expect(result).toContain('Zeile 2')
+    expect(result).toMatch(/Zeile 1<br\s*\/?>\s*Zeile 2/)
   })
 })

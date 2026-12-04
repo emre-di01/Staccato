@@ -1,9 +1,27 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.28'
+export const CURRENT_VERSION = '2.9.29'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.29',
+    date: '2026-12-04',
+    features: [
+      {
+        icon: '🎵',
+        de: 'Liedtexte: Zeilenumbrüche werden jetzt so angezeigt, wie sie eingegeben wurden',
+        en: 'Lyrics: line breaks are now shown exactly as they were entered',
+        tr: 'Şarkı sözleri: satır sonları artık girildiği gibi gösteriliyor',
+      },
+      {
+        icon: '✉️',
+        de: 'Nachrichten und Kurse: Schüler und Eltern sehen jetzt, wer geschrieben hat und wer den Kurs unterrichtet',
+        en: 'Messages and courses: students and parents now see who sent a message and who teaches the course',
+        tr: 'Mesajlar ve kurslar: öğrenciler ve veliler artık mesajı kimin gönderdiğini ve kursu kimin verdiğini görüyor',
+      },
+    ],
+  },
   {
     version: '2.9.28',
     date: '2026-12-01',

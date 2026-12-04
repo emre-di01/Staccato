@@ -3,7 +3,7 @@ import { Music, Users, MicVocal, Guitar } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { Seite, Gruppe, Trenner, Zeile, Leer, Laden } from '../../ui'
-import { useMeineStunden } from '../daten'
+import { useMeineStunden, personenNamen } from '../daten'
 import { tagLabel, uhrzeit } from '../zeit'
 import { useBasis } from '../rolle'
 
@@ -20,8 +20,10 @@ export function useKurseMitLehrern() {
         .select('unterricht(id, name, typ, farbe, instrumente(name_de, name_en, name_tr), raeume(name), unterricht_lehrer(lehrer_id, profiles!unterricht_lehrer_lehrer_id_fkey(voller_name)))')
         .eq('schueler_id', profil.id).eq('status', 'aktiv')
       if (error) throw error
-      return (data ?? []).map(d => d.unterricht).filter(Boolean)
-        .map(k => ({ ...k, lehrer: (k.unterricht_lehrer ?? []).map(ul => ul.profiles?.voller_name).filter(Boolean) }))
+      const kurse = (data ?? []).map(d => d.unterricht).filter(Boolean)
+      const namen = await personenNamen(kurse.flatMap(k => (k.unterricht_lehrer ?? []).filter(ul => !ul.profiles).map(ul => ul.lehrer_id)))
+      return kurse
+        .map(k => ({ ...k, lehrer: (k.unterricht_lehrer ?? []).map(ul => (ul.profiles ?? namen.get(ul.lehrer_id))?.voller_name).filter(Boolean) }))
         .sort((a, b) => a.name.localeCompare(b.name))
     },
   })

@@ -233,7 +233,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## Architecture
 
-**Staccato** is a music school management SPA built with React 18 + Vite + Supabase (auth, database, realtime, storage). No CSS framework — all styling is done via inline styles using CSS custom properties. Current version: **2.9.28** (see `package.json` and `src/changelog.js`).
+**Staccato** is a music school management SPA built with React 18 + Vite + Supabase (auth, database, realtime, storage). No CSS framework — all styling is done via inline styles using CSS custom properties. Current version: **2.9.29** (see `package.json` and `src/changelog.js`).
 
 ### Role-based routing
 
@@ -702,6 +702,7 @@ Migration files in `supabase/migrations/` — applied in filename order by `supa
 | `20261129000000_geteilte_testkonten.sql` | `geteilte_konten` (RLS ohne Policies): Konten, die viele teilen (Testzugang `schueler@klangwerk.example` für den Play-Test). Trigger auf `auth.users` (Passwort/E-Mail ändern, Löschen), `profiles` (Name, Kontakt, Foto, Erziehungsberechtigte) und `profil_bankdaten` lehnen Änderungen durch das Konto selbst ab. Vor dem Löschen solcher Konten Eintrag entfernen |
 | `20261201000000_ticket_zahlart.sql` | Zahlart bei Reservierungen und Abendkasse: `ticket_zahlungen.methode` auch `karte`/`ueberweisung` (ohne `externe_id`, Erstattung nur erfasst wie bar). `ticket_zahlung_bestaetigen`, `abendkasse_kassieren`, `abendkasse_verkaufen` mit `p_methode DEFAULT 'bar'` (alte Signaturen gelöscht); `meine_kassen_events` liefert `kassiert_bar`. Über einen Anbieter erstattet wird nur `stripe`/`sumup` |
 | `20261201000001_ticket_zahlart_aendern.sql` | `ticket_zahlart_aendern(bestellung, methode)`: Admins korrigieren die Zahlart einer Zahlung nachträglich (nur zwischen `bar`/`karte`/`ueberweisung`, Betrag bleibt); `ticket_zahlungen.methode_urspruenglich`/`methode_geaendert_am`/`methode_geaendert_von` halten die Änderung fest |
+| `20261204000000_personen_namen.sql` | `personen_namen(ids)`: nur Name und Foto für Personen, mit denen man zu tun hat (Absender lesbarer Nachrichten, Empfänger eigener Nachrichten, Lehrkräfte eigener Kurse bzw. der Kurse der Kinder) — `profiles: lesen` gibt Schülern/Eltern nur das eigene Profil, Frontend ergänzt fehlende Namen über `personenNamen()` (`src/neu/daten.js`). Tests: `supabase/tests/personen_namen.test.sql` |
 
 > **Ticketshop:** `VITE_TICKETSHOP` = leer (Admins sehen nichts), `test` (dev) oder `live` (Prod). Functions: `STRIPE_LIVE_ERLAUBT=true` (Prod) erlaubt echte Schlüssel (`rk_live_`); Testschlüssel gehen überall und machen den Shop zur Demo. `ZAHLUNG_SCHLUESSEL`, `OEFFENTLICHE_API_URL`, `STRIPE_LIVE_ERLAUBT` stehen in `config.toml`/`supabase/.env`. Neue Functions und geänderte Secrets kennt der Edge-Container erst nach Neuanlage (`docker restart` reicht nicht). SumUp per OAuth braucht `SUMUP_CLIENT_ID`/`SUMUP_CLIENT_SECRET` (sonst nur API-Schlüssel), Rückadresse `APP_URL/admin/ticketshop/sumup`; `STRIPE_LIVE_ERLAUBT` gilt auch für SumUp. **`supabase secrets set` nie im Projektordner ausführen** – lädt alle Prod-Werte aus `[edge_runtime.secrets]` mit hoch.
 

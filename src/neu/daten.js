@@ -158,6 +158,15 @@ export function useMeineVorschlaege() {
   })
 }
 
+// Name und Foto von Personen, deren Profil die RLS nicht freigibt (Schüler/Eltern lesen nur das eigene):
+// Absender von Nachrichten, Lehrkräfte der eigenen Kurse. Liefert Map id → { voller_name, avatar_url }.
+export async function personenNamen(ids) {
+  const offen = [...new Set(ids.filter(Boolean))]
+  if (!offen.length) return new Map()
+  const { data } = await supabase.rpc('personen_namen', { p_ids: offen })
+  return new Map((data ?? []).map(p => [p.id, p]))
+}
+
 // Ungelesene Nachrichten (gleiche Logik wie die alte Seitenleiste)
 export function useUngelesen() {
   const { profil } = useApp()
@@ -169,13 +178,15 @@ export function useUngelesen() {
     queryFn: async () => {
       const [{ data }, { data: geloescht }] = await Promise.all([
         supabase.from('nachrichten')
-          .select('id, betreff, gesendet_am, sender:profiles!nachrichten_gesendet_von_fkey(voller_name), gelesen:nachricht_gelesen(nachricht_id)')
+          .select('id, betreff, gesendet_am, gesendet_von, sender:profiles!nachrichten_gesendet_von_fkey(voller_name), gelesen:nachricht_gelesen(nachricht_id)')
           .neq('gesendet_von', profil.id)
           .order('gesendet_am', { ascending: false }).limit(20),
         supabase.from('nachricht_geloescht').select('nachricht_id').eq('user_id', profil.id),
       ])
       const weg = new Set((geloescht ?? []).map(r => r.nachricht_id))
-      return (data ?? []).filter(n => !n.gelesen?.length && !weg.has(n.id))
+      const liste = (data ?? []).filter(n => !n.gelesen?.length && !weg.has(n.id))
+      const namen = await personenNamen(liste.filter(n => !n.sender).map(n => n.gesendet_von))
+      return liste.map(n => n.sender ? n : { ...n, sender: namen.get(n.gesendet_von) ?? null })
     },
   })
 }
