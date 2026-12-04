@@ -1,9 +1,21 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.31'
+export const CURRENT_VERSION = '2.9.32'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.32',
+    date: '2026-12-04',
+    features: [
+      {
+        icon: '🎟️',
+        de: 'Papiertickets verkaufen direkt aus der Papiertickets-Übersicht: „Tickets verkaufen“ öffnet Scannen und Kassieren',
+        en: 'Sell paper tickets right from the paper ticket overview: “Sell tickets” opens scanning and payment',
+        tr: 'Kağıt biletler doğrudan kağıt bilet özetinden satılıyor: „Bilet sat“ tarama ve tahsilatı açar',
+      },
+    ],
+  },
   {
     version: '2.9.31',
     date: '2026-12-04',

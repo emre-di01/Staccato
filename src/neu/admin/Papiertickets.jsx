@@ -1,15 +1,16 @@
 // Papiertickets einer Veranstaltung: drucken, Stand, Liste nach Nummer, verlorene sperren (nur Admins).
 // Verkauft wird an der Kasse; ein verkauftes Ticket öffnet die Bestellung (Zahlart ändern, stornieren).
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Ban, Printer, RotateCcw, Ticket, Trash2 } from 'lucide-react'
+import { Ban, Printer, RotateCcw, ScanLine, Ticket, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { Blatt, Feld, Knopf, Segment, Gruppe, Trenner, Zeile, Leer, Laden, FehlerText, eingabeStil } from '../../ui'
 import { useNeuLaden } from '../daten'
 import { dateiSpeichern } from '../dateiSpeichern'
 import { tagLabel, uhrzeit } from '../zeit'
-import { bestellungenAuswerten, euro, useTicketEinstellungen } from '../tickets'
+import { bestellungenAuswerten, euro, useTicketEinstellungen, eventEnde } from '../tickets'
 import { papierNr } from '../papier'
 import { useBestellungen, BestellungBlatt } from './TicketBestellungen'
 
@@ -54,6 +55,7 @@ export function papierAuswerten(papier, bestellungen) {
 export default function Papiertickets({ ev, onClose }) {
   const { T, lang, zeitzone, schule, toast, confirm } = useApp()
   const neuLaden = useNeuLaden()
+  const navigate = useNavigate()
   const { data: papier, isLoading, isError } = usePapier(ev.id)
   const { data: bestellungen, isLoading: laedtB } = useBestellungen(ev.id)
   const [filter, setFilter] = useState('frei')
@@ -161,6 +163,10 @@ export default function Papiertickets({ ev, onClose }) {
             </Gruppe>
           )}
 
+          {/* Verkaufen: Tickets scannen oder Nummer eintippen, einmal kassieren */}
+          {!drucken && stand.frei > 0 && Date.now() <= eventEnde(ev) && (
+            <Knopf voll icon={ScanLine} onClick={() => navigate(`/kasse?event=${ev.id}&ansicht=papier`)} style={{ height: 64, fontSize: 20 }}>{T('pt_verkaufen')}</Knopf>
+          )}
           {drucken ? <>
             {mitErmaessigt && (
               <Feld label={T('pt_kategorie')}>
@@ -174,7 +180,7 @@ export default function Papiertickets({ ev, onClose }) {
             {fehler && <div role="alert"><FehlerText>{fehler}</FehlerText></div>}
             <Knopf voll icon={Printer} onClick={neuDrucken} disabled={sendet}>{T('pt_drucken_los')}</Knopf>
             <Knopf voll variante="rahmen" onClick={() => { setDrucken(false); setFehler('') }} disabled={sendet}>{T('cancel')}</Knopf>
-          </> : <Knopf voll icon={Printer} onClick={() => setDrucken(true)}>{T(zeilen.length ? 'pt_weitere_drucken' : 'pt_drucken')}</Knopf>}
+          </> : <Knopf voll variante={stand.frei > 0 ? 'sekundaer' : 'primaer'} icon={Printer} onClick={() => setDrucken(true)}>{T(zeilen.length ? 'pt_weitere_drucken' : 'pt_drucken')}</Knopf>}
 
           {zeilen.length > 0 && !drucken && <>
             <Segment label={T('n_filter')} wert={filter} onChange={setFilter}

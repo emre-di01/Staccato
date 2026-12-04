@@ -35,13 +35,14 @@ export default function Kasse() {
       </div>
     </Seite>
   )
-  return <KasseEvent key={ev.id} ev={ev} zurueck={zurueck} />
+  return <KasseEvent key={ev.id} ev={ev} zurueck={zurueck} start={params.get('ansicht')} />
 }
 
-function KasseEvent({ ev, zurueck }) {
+function KasseEvent({ ev, zurueck, start }) {
   const { T, lang } = useApp()
   const neuLaden = useNeuLaden()
-  const [ansicht, setAnsicht] = useState(ev.offen ? 'neu' : ev.papier ? 'papier' : 'reserviert')
+  // start=papier: aus der Papiertickets-Übersicht direkt zum Verkauf
+  const [ansicht, setAnsicht] = useState(start === 'papier' && ev.papier ? 'papier' : ev.offen ? 'neu' : ev.papier ? 'papier' : 'reserviert')
   const [erfolg, setErfolg] = useState(null)   // { anzahl, eingelassen }
   const fertig = r => { setErfolg(r); neuLaden('n-kassen-events', 'n-kasse-reservierungen', 'n-scan-events', 'na-ticket-bestellungen', 'na-papier') }
 
