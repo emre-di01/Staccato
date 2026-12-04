@@ -11,6 +11,7 @@ import { tagLabel, uhrzeit } from '../zeit'
 import { alleBestellungenLaden, bestellungenAuswerten, betragAus, euro, shopVerwalten, ticketMailSenden } from '../tickets'
 import { Avatar } from './ListeDetail'
 import { emailGueltig } from '../shop/daten'
+import { papierNr, ticketPapierNr } from '../papier'
 
 const ZAHLUNG_TITEL = { bar: 'tk_bar_erhalten', karte: 'tk_zahlung_karte', ueberweisung: 'tk_zahlung_ueberweisung' }
 const ZAHLUNG_ICON = { bar: Banknote, karte: CreditCard, ueberweisung: Globe }
@@ -32,7 +33,11 @@ function useTexte() {
     geld: betrag => euro(betrag, lang),
     // „16,00“ für Eingabefelder
     eingabe: betrag => Number(betrag).toFixed(2).replace('.', ','),
-    name: b => b.kaeufer?.voller_name ?? b.kaeufer_name ?? T(b.herkunft === 'abendkasse' ? 'tk_abendkasse' : 'tk_konto_geloescht'),
+    name: b => b.kaeufer?.voller_name ?? b.kaeufer_name ?? (b.herkunft === 'papier'
+      ? `${T('pt_papierticket')} ${b.tickets.map(ticketPapierNr).filter(Boolean).sort((x, y) => x - y).map(papierNr).join(', ')}`
+      : T(b.herkunft === 'abendkasse' ? 'tk_abendkasse' : 'tk_konto_geloescht')),
+    // Papiertickets: „Nr. 0007 · Ermäßigt“, sonst Normal-/Mitgliederpreis
+    ticket: t => ticketPapierNr(t) ? `${T('pt_nr')} ${papierNr(ticketPapierNr(t))} · ${T(t.verguenstigt ? 'pt_ermaessigt' : 'pt_normal')}` : T(t.verguenstigt ? 'tk_zeile_verguenstigt' : 'tk_zeile_normal'),
   }
 }
 
@@ -71,7 +76,7 @@ export default function TicketBestellungen({ ev, kapazitaet, onClose }) {
                 <div key={b.id}>
                   {i > 0 && <Trenner />}
                   <Zeile bild={<Avatar name={texte.name(b)} bild={b.kaeufer?.avatar_url} />} titel={texte.name(b)} wert={texte.geld(b.betrag)} wertFarbe="var(--text)" onClick={() => setOffenId(b.id)}
-                    untertitel={[b.demo ? T('sh_demo') : b.herkunft === 'shop' ? T('sh_aus_shop') : null, texte.anzahl(b.anzahl), b.zustand === 'reserviert' ? T('tk_bis').replace('{zeit}', texte.zeitpunkt(b.frist)) : T(`tk_zustand_${b.zustand}`)].filter(Boolean).join(' · ')} />
+                    untertitel={[b.demo ? T('sh_demo') : b.herkunft === 'shop' ? T('sh_aus_shop') : b.herkunft === 'papier' && b.kaeufer_name ? T('pt_papierticket') : null, texte.anzahl(b.anzahl), b.zustand === 'reserviert' ? T('tk_bis').replace('{zeit}', texte.zeitpunkt(b.frist)) : T(`tk_zustand_${b.zustand}`)].filter(Boolean).join(' · ')} />
                 </div>
               ))}
             </Gruppe>
@@ -82,7 +87,7 @@ export default function TicketBestellungen({ ev, kapazitaet, onClose }) {
   )
 }
 
-function BestellungBlatt({ b, onClose }) {
+export function BestellungBlatt({ b, onClose }) {
   const { T, confirm, toast } = useApp()
   const texte = useTexte()
   const neuLaden = useNeuLaden()
@@ -215,7 +220,7 @@ function BestellungBlatt({ b, onClose }) {
         {modus !== 'erstattung' && modus !== 'mail' && (
           <Gruppe style={{ margin: 0 }}>
             {(modus === 'storno' ? stornierbar : b.tickets).map((t, i) => {
-              const titel = T(t.verguenstigt ? 'tk_zeile_verguenstigt' : 'tk_zeile_normal')
+              const titel = texte.ticket(t)
               return (
                 <div key={t.id}>
                   {i > 0 && <Trenner />}

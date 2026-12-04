@@ -149,7 +149,7 @@ export async function alleBestellungenLaden(eventId) {
     const { data, error } = await supabase.from('ticket_bestellungen')
       .select(`id, herkunft, kaeufer_name, kaeufer_email, auto_erstatten, demo, status, frist, erstellt_am,
         kaeufer:profiles!ticket_bestellungen_kaeufer_id_fkey(voller_name, avatar_url),
-        tickets(id, preis, verguenstigt, status, an_kasse),
+        tickets(id, preis, verguenstigt, status, an_kasse, ticket_papier(nummer)),
         ticket_online_erstattungen(vorgang, betrag, erledigt_am),
         ticket_zahlungen(id, methode, methode_geaendert_am, betrag, zeitpunkt, person:profiles!ticket_zahlungen_angenommen_von_fkey(voller_name),
           ticket_erstattungen(id, betrag, zeitpunkt, person:profiles!ticket_erstattungen_erstattet_von_fkey(voller_name)))`)

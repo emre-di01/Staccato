@@ -1,5 +1,6 @@
 // Abendkasse: neu verkaufen (ohne Namen) oder per Namen kassieren bzw. bezahlte Tickets einlassen
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Banknote, CircleCheck, CreditCard, Globe, Minus, Plus, Ticket, UserSearch } from 'lucide-react'
@@ -9,6 +10,7 @@ import { Seite, Segment, Suchfeld, Gruppe, Trenner, Zeile, Knopf, Leer, Laden, B
 import { useBasis } from '../rolle'
 import { useNeuLaden } from '../daten'
 import { useKassenEvents, sicherAusfuehren, ticketMailSenden, geldKurz, tagAusgeschrieben } from '../tickets'
+import KassePapier from './KassePapier'
 
 const GRUENDE = ['schon_drin', 'geschlossen', 'anzahl', 'zu_wenig_frei', 'betrag', 'nicht_offen', 'verfallen', 'verboten', 'netz']
 
@@ -39,17 +41,19 @@ export default function Kasse() {
 function KasseEvent({ ev, zurueck }) {
   const { T, lang } = useApp()
   const neuLaden = useNeuLaden()
-  const [ansicht, setAnsicht] = useState(ev.offen ? 'neu' : 'reserviert')
+  const [ansicht, setAnsicht] = useState(ev.offen ? 'neu' : ev.papier ? 'papier' : 'reserviert')
   const [erfolg, setErfolg] = useState(null)   // { anzahl, eingelassen }
-  const fertig = r => { setErfolg(r); neuLaden('n-kassen-events', 'n-kasse-reservierungen', 'n-scan-events', 'na-ticket-bestellungen') }
+  const fertig = r => { setErfolg(r); neuLaden('n-kassen-events', 'n-kasse-reservierungen', 'n-scan-events', 'na-ticket-bestellungen', 'na-papier') }
 
   if (erfolg) return <Erfolg r={erfolg} onWeiter={() => setErfolg(null)} />
   return (
     <Seite titel={ev.titel} zurueck={zurueck}>
       <div style={{ margin: '6px 20px 0', fontSize: 18, color: 'var(--text-2)' }}>{T('ka_titel')} · {T('ka_noch_frei').replace('{n}', ev.frei)}</div>
-      <Segment label={T('ka_titel')} wert={ansicht} onChange={setAnsicht} style={{ margin: '18px 20px 0' }} optionen={[['neu', T('ka_neu')], ['reserviert', T('ka_reserviert')]]} />
+      <Segment label={T('ka_titel')} wert={ansicht} onChange={setAnsicht} style={{ margin: '18px 20px 0' }}
+        optionen={[['neu', T('ka_neu')], ['reserviert', T('ka_reserviert')], ...(ev.papier ? [['papier', T('pt_reiter')]] : [])]} />
       <div style={{ marginTop: 20 }}>
-        {ansicht === 'reserviert' ? <Reserviert ev={ev} onFertig={fertig} />
+        {ansicht === 'papier' ? <KassePapier ev={ev} onFertig={fertig} />
+          : ansicht === 'reserviert' ? <Reserviert ev={ev} onFertig={fertig} />
           : ev.offen ? <NeuVerkaufen ev={ev} onFertig={fertig} />
           : <p role="status" style={{ margin: '8px 20px', fontSize: 18, fontWeight: 600 }}>{T('ka_offen_ab').replace('{zeit}', tagAusgeschrieben(ev.ab, ev.zeitzone, lang))}</p>}
       </div>
@@ -233,16 +237,19 @@ function EinlassenBlatt({ r, ev, onClose, onFertig }) {
 
 function Erfolg({ r, onWeiter }) {
   const { T } = useApp()
-  const Icon = r.eingelassen ? CircleCheck : Ticket
-  return (
+  const Icon = r.eingelassen || r.papier ? CircleCheck : Ticket
+  const titel = r.papier ? T(r.anzahl === 1 ? 'pt_verkauft_1' : 'pt_verkauft_n').replace('{n}', r.anzahl)
+    : r.eingelassen ? T(r.anzahl === 1 ? 'ka_einlassen_1' : 'ka_einlassen_n').replace('{n}', r.anzahl) : T('tk_geld_bestaetigt')
+  return createPortal(
     <div role="status" style={{ position: 'fixed', inset: 0, zIndex: 998, background: '#15803D', color: '#FFFFFF', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 18, padding: 24 }}>
       <Icon aria-hidden="true" size={140} strokeWidth={2.2} />
       <div style={{ fontSize: 38, fontWeight: 800, lineHeight: 1.15 }}>
-        {r.eingelassen ? T(r.anzahl === 1 ? 'ka_einlassen_1' : 'ka_einlassen_n').replace('{n}', r.anzahl) : T('tk_geld_bestaetigt')}
+        {titel}
       </div>
-      <div style={{ fontSize: 22, fontWeight: 600 }}>{T(r.eingelassen ? 'ka_stempel' : 'ka_ticket_gueltig')}</div>
+      <div style={{ fontSize: 22, fontWeight: 600 }}>{T(r.papier ? 'pt_aushaendigen' : r.eingelassen ? 'ka_stempel' : 'ka_ticket_gueltig')}</div>
       <button onClick={onWeiter} autoFocus style={{ width: 'min(360px, 100%)', height: 64, marginTop: 20, borderRadius: 16, border: 'none', background: '#FFFFFF', color: '#111114', fontFamily: 'inherit', fontSize: 20, fontWeight: 800, cursor: 'pointer' }}>{T('ei_weiter')}</button>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

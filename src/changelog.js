@@ -1,9 +1,27 @@
 // Each entry: { version, date, features: [{ icon, de, en, tr }] }
 // Newest first.
 
-export const CURRENT_VERSION = '2.9.29'
+export const CURRENT_VERSION = '2.9.30'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.30',
+    date: '2026-12-04',
+    features: [
+      {
+        icon: '🎟️',
+        de: 'Papiertickets für alle, die nicht online kaufen: Tickets vorab drucken (vier pro A4-Blatt) und von Hand verkaufen. An der Kasse scannen, normal oder ermäßigt wählen, kassieren – erst dann ist das Ticket gültig',
+        en: 'Paper tickets for everyone who does not buy online: print tickets in advance (four per A4 sheet) and sell them by hand. Scan at the box office, choose regular or reduced, take payment – only then is the ticket valid',
+        tr: 'İnternetten almayanlar için kağıt biletler: biletleri önceden yazdır (A4 sayfaya dört tane) ve elden sat. Gişede tara, tam veya indirimli seç, tahsil et – bilet ancak o zaman geçerli olur',
+      },
+      {
+        icon: '✅',
+        de: 'Abendkasse: Die grüne Bestätigung nach dem Verkauf füllt wieder den ganzen Bildschirm',
+        en: 'Box office: the green confirmation after a sale fills the whole screen again',
+        tr: 'Gişe: satıştan sonraki yeşil onay yeniden tüm ekranı kaplıyor',
+      },
+    ],
+  },
   {
     version: '2.9.29',
     date: '2026-12-04',

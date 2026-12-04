@@ -8,6 +8,7 @@ import { useBasis } from '../rolle'
 import { useNeuLaden } from '../daten'
 import { uhrzeit } from '../zeit'
 import { useKameraScan, KameraVollbild } from '../kamera'
+import { papierNr } from '../papier'
 import { useScanEvents, ticketAusQr, ticketScannen, ticketPruefen, istProbeQr, tagAusgeschrieben } from '../tickets'
 import ProbeCode from './ProbeCode'
 
@@ -103,7 +104,8 @@ export function Scanner({ ev, pruefen: nurPruefen = false, onClose }) {
   const { videoRef, canvasRef, fehler } = useKameraScan(erkannt, QR_FORMATE, { dauerhaft: true })
 
   useEffect(() => {
-    if (ergebnis?.ergebnis !== 'ok') return   // Blau bleibt stehen, bis man „Weiter“ drückt
+    // Blau bleibt stehen, bis man „Weiter“ drückt; ermäßigte Papiertickets auch (Nachweis zeigen lassen)
+    if (ergebnis?.ergebnis !== 'ok' || (ergebnis.papier_nr && ergebnis.verguenstigt)) return
     const t = setTimeout(weiter, GRUEN_MS)
     return () => clearTimeout(t)
   }, [ergebnis, weiter])
@@ -121,6 +123,7 @@ const TEXTE = {
   ok: 'ei_ok', schon_eingeloest: 'ei_schon', storniert: 'ei_storniert', falsche_veranstaltung: 'ei_falsch',
   gueltig: 'ei_gueltig', probe: 'ei_probe_ok',
   unbekannt: 'ei_unbekannt', zu_frueh: 'ei_noch_zu_frueh', vorbei: 'ei_vorbei', verboten: 'ei_verboten', netz: 'ei_netz', demo: 'ei_demo',
+  nicht_verkauft: 'pt_ei_nicht_verkauft', gesperrt: 'pt_ei_gesperrt',
 }
 
 function Ergebnis({ r, zeit, onWeiter, onNochmal }) {
@@ -131,15 +134,21 @@ function Ergebnis({ r, zeit, onWeiter, onNochmal }) {
   const ok = r.ergebnis === 'ok' || blau
   const netz = r.ergebnis === 'netz'
   const Icon = ok ? Check : X
+  const nr = r.papier_nr ? papierNr(r.papier_nr) : null
+  // Ermäßigtes Papierticket: Nachweis zeigen lassen; bleibt stehen bis „Weiter“
+  const ermaessigt = nr && r.verguenstigt && ['ok', 'gueltig'].includes(r.ergebnis)
   const zusatz = r.ergebnis === 'schon_eingeloest' ? T('ei_schon_um').replace('{zeit}', zeit(r.eingeloest_am))
     : r.ergebnis === 'falsche_veranstaltung' ? r.event_titel : netz ? T('ei_netz_hinweis')
+    : r.ergebnis === 'nicht_verkauft' ? T('pt_ei_nicht_verkauft_hinweis').replace('{nr}', nr ?? '')
+    : r.ergebnis === 'gesperrt' ? T('pt_ei_gesperrt_hinweis').replace('{nr}', nr ?? '')
+    : ermaessigt ? T('pt_ei_nachweis').replace('{nr}', nr)
     : r.ergebnis === 'gueltig' ? T('ei_gueltig_hinweis') : r.ergebnis === 'probe' ? T('ei_probe_ok_hinweis') : null
   return (
     <div role={ok ? 'status' : 'alert'} onClick={ok && !blau ? onWeiter : undefined} style={{ ...flaeche, background: blau ? '#1D4ED8' : ok ? '#15803D' : netz ? '#92400E' : '#B91C1C' }}>
       <Icon aria-hidden="true" size={150} strokeWidth={3} />
-      <div style={{ fontSize: 38, fontWeight: 800, lineHeight: 1.15 }}>{T(TEXTE[r.ergebnis] ?? 'ei_unbekannt')}</div>
+      <div style={{ fontSize: 38, fontWeight: 800, lineHeight: 1.15 }}>{T(TEXTE[r.ergebnis] ?? 'ei_unbekannt')}{ermaessigt ? ` · ${T('pt_ermaessigt')}` : ''}</div>
       {zusatz && <div style={{ fontSize: 24, fontWeight: 600, overflowWrap: 'anywhere' }}>{zusatz}</div>}
-      {(!ok || blau) && (
+      {(!ok || blau || ermaessigt) && (
         <div style={{ width: 'min(360px, 100%)', display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20 }}>
           {netz && <button onClick={onNochmal} style={{ ...grosserKnopf, background: '#FFFFFF', color: '#111114' }}>{T('ei_nochmal')}</button>}
           <button onClick={onWeiter} style={netz ? { ...grosserKnopf, background: 'rgba(255,255,255,0.18)', color: '#FFFFFF' } : { ...grosserKnopf, background: '#FFFFFF', color: '#111114' }}>{T('ei_weiter')}</button>

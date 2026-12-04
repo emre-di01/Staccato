@@ -324,7 +324,7 @@ export const UI_CSS = `
     .n-blatt { max-width: 560px; border-radius: 24px; }
     .n-blatt-griff { display: none; }
   }
-  .n-seite { animation: nRein .22s ease both; }
+  .n-seite { animation: nRein .22s ease backwards; }   /* nicht both: ein bleibendes transform bindet position:fixed an die Seite */
   .n-regler { width: 100%; height: 44px; margin: 0; accent-color: var(--primary); cursor: pointer; }
   .n-lied-text h1, .n-lied-text h2, .n-lied-text h3 { font-size: .62em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; margin: 1.4em 0 .4em; }
   .n-lied-text p { margin: 0 0 1em; }

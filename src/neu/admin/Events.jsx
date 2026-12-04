@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Plus, Pencil, Music, Trash2, UserPlus, X, Globe, CalendarDays, Ticket, ReceiptText, ScanLine, UserCheck, Banknote, Store } from 'lucide-react'
+import { Plus, Pencil, Music, Trash2, UserPlus, X, Globe, CalendarDays, Ticket, ReceiptText, ScanLine, UserCheck, Banknote, Store, Printer } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { Seite, Segment, Suchfeld, Gruppe, Trenner, Zeile, Knopf, Leer, Laden, Blatt } from '../../ui'
@@ -12,6 +12,7 @@ import TicketBlatt from './TicketBlatt'
 import { EventTickets } from '../EventTickets'
 import TicketHelfer, { useTicketHelfer } from './TicketHelfer'
 import TicketBestellungen, { useBestellungen } from './TicketBestellungen'
+import Papiertickets, { usePapier, papierAuswerten } from './Papiertickets'
 import { useTicketEinstellungen, bestellungenAuswerten, euro, eventEnde, SCAN_NACHLAUF } from '../tickets'
 import { shopLink, useTicketShop } from '../ticketshop'
 import { EventBild, EventVorschau } from '../eventBild'
@@ -105,9 +106,11 @@ function TicketZeile({ ev }) {
   const { T, lang, toast } = useApp()
   const { data: shopDaten } = useTicketShop()
   const neuLaden = useNeuLaden()
-  const [offen, setOffen] = useState(null)   // null | 'einstellungen' | 'bestellungen' | 'helfer'
+  const [offen, setOffen] = useState(null)   // null | 'einstellungen' | 'bestellungen' | 'helfer' | 'papier'
   const navigate = useNavigate()
   const { data: bestellungen } = useBestellungen(ev.id)
+  const { data: papier } = usePapier(ev.id)
+  const papierStand = papierAuswerten(papier, bestellungen).stand
   const { data: helfer = [] } = useTicketHelfer(ev.id)
   const { liste } = bestellungenAuswerten(bestellungen)
   const zaehle = g => liste.filter(b => b.gruppe === g && !b.demo).length
@@ -129,6 +132,11 @@ function TicketZeile({ ev }) {
           <Trenner />
           <Zeile icon={Store} titel={T('sh_event_link')} untertitel={T('sh_event_link_hinweis')} chevron={false} onClick={linkKopieren} />
         </>}
+        {(papier?.length > 0 || Date.now() <= eventEnde(ev)) && <>
+          <Trenner />
+          <Zeile icon={Printer} titel={T('pt_titel')} onClick={() => setOffen('papier')}
+            untertitel={papierStand.gedruckt ? T('pt_stand').replace('{gedruckt}', papierStand.gedruckt).replace('{verkauft}', papierStand.verkauft) : T('pt_stand_keine')} />
+        </>}
         <Trenner />
         <Zeile icon={UserCheck} titel={T('ei_helfer')} untertitel={helfer.length ? T(helfer.length === 1 ? 'ei_helfer_1' : 'ei_helfer_n').replace('{n}', helfer.length) : T('ei_helfer_keine')} onClick={() => setOffen('helfer')} />
         {Date.now() <= eventEnde(ev) + SCAN_NACHLAUF && <>
@@ -144,6 +152,7 @@ function TicketZeile({ ev }) {
     {/* Admins reservieren hier auch für sich selbst */}
     <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}><EventTickets ev={ev} /></div>
     {offen === 'helfer' && <TicketHelfer ev={ev} onClose={() => setOffen(null)} />}
+    {offen === 'papier' && <Papiertickets ev={ev} onClose={() => setOffen(null)} />}
     {offen === 'bestellungen' && <TicketBestellungen ev={ev} kapazitaet={e.kapazitaet} onClose={() => setOffen(null)} />}
     {offen === 'einstellungen' && <TicketBlatt ev={ev} einstellungen={e} onClose={() => setOffen(null)}
       onFertig={() => { setOffen(null); neuLaden('n-ticket-einstellungen', 'n-ticket-verkauf', 'n-ticket-info') }} />}

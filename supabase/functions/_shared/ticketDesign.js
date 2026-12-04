@@ -26,19 +26,19 @@ export function ticketZeit(event, schule, lang) {
 }
 
 const r1 = n => Math.round(n * 10) / 10
-const K = 0.5523   // Kreisbogen als Bézierkurve
-function rund(x, y, b, h, r) {
+export const K = 0.5523   // Kreisbogen als Bézierkurve
+export function rund(x, y, b, h, r) {
   const k = r * (1 - K)
   return `M ${x + r} ${y} L ${x + b - r} ${y} C ${x + b - k} ${y} ${x + b} ${y + k} ${x + b} ${y + r} L ${x + b} ${y + h - r} C ${x + b} ${y + h - k} ${x + b - k} ${y + h} ${x + b - r} ${y + h} L ${x + r} ${y + h} C ${x + k} ${y + h} ${x} ${y + h - k} ${x} ${y + h - r} L ${x} ${y + r} C ${x} ${y + k} ${x + k} ${y} ${x + r} ${y} Z`
 }
-function ellipse(x, y, rx, ry, w = 0) {
+export function ellipse(x, y, rx, ry, w = 0) {
   const c = Math.cos(w), s = Math.sin(w)
   const p = (a, b) => `${r1(x + a * c - b * s)} ${r1(y + a * s + b * c)}`
   return `M ${p(rx, 0)} C ${p(rx, ry * K)} ${p(rx * K, ry)} ${p(0, ry)} C ${p(-rx * K, ry)} ${p(-rx, ry * K)} ${p(-rx, 0)} C ${p(-rx, -ry * K)} ${p(-rx * K, -ry)} ${p(0, -ry)} C ${p(rx * K, -ry)} ${p(rx, -ry * K)} ${p(rx, 0)} Z`
 }
 
 // Geschwungene Notenlinien mit Noten: t von links nach rechts, linie 0–4 (oben–unten)
-function notenband(x0, y0, breite, hoehe, deckkraft = 0.5) {
+export function notenband(x0, y0, breite, hoehe, deckkraft = 0.5) {
   const punkt = (t, l) => {
     const u = 1 - t
     const mitte = y0 + hoehe * (u * u * u * 0.92 + 3 * u * u * t * 0.1 + 3 * u * t * t * 1.15 + t * t * t * 0.12)
